@@ -149,6 +149,18 @@ final class AttunetionUITests: XCTestCase {
 
     #if os(iOS)
     @MainActor
+    func testFrenchIntentionDetailsUseLocalizedLabels() throws {
+        let app = isolatedApp()
+        app.launchEnvironment["ATTUNETION_TEST_LIBRARY"] = "store"
+        app.launchEnvironment["ATTUNETION_TEST_SCENE"] = "detail"
+        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Créée le"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Thème"].exists)
+        XCTAssertTrue(app.staticTexts["Police"].exists)
+    }
+
+    @MainActor
     func testDraftSurvivesRotation() throws {
         let device = XCUIDevice.shared
         device.orientation = .portrait

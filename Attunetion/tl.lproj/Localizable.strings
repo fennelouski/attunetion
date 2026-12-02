@@ -71,7 +71,7 @@
 "To receive reminders, please enable notifications in your device settings." = "Upang makatanggap ng mga paalala, mangyaring paganahin ang mga abiso sa mga setting ng iyong device.";
 
 /* IntentionGuideView */
-"What Makes a Good Intention?" = "Ano ang Gumagawa sa Isang Magandang Intensyon?";
+"What Makes a Good Intention?" = "Ano ang katangian ng magandang intensyon?";
 "Intentions are personal commitments that guide your actions. They work best when they're:\n\n  • Specific and actionable\n  • Positive and meaningful to you\n  • Realistic for the timeframe\n  • Focused on what you can control" = "Ang mga intensyon ay mga personal na pangako na gumagabay sa iyong mga aksyon. Pinakamahusay na gumagana ang mga ito kapag sila ay:\n\n  • Tiyak at naaaksyunan\n  • Positibo at makabuluhan sa iyo\n  • Makatotohanan para sa takdang panahon\n  • Nakatuon sa kung ano ang maaari mong kontrolin";
 "Set Your Monthly Intention" = "Itakda ang Iyong Buwanang Intensyon";
 "Think big picture. What do you want to focus on this month? This is your overarching theme that guides your weekly and daily intentions." = "Isipin ang malaking larawan. Saan mo gustong mag-focus ngayong buwan? Ito ang iyong pangkalahatang tema na gumagabay sa iyong lingguhan at pang-araw-araw na mga intensyon.";
@@ -626,3 +626,7 @@
 "This Month" = "Ngayong Buwan";
 "No intention set" = "Wala pang intensyon";
 "Tap to create" = "I-tap para gumawa";
+
+/* Intention details */
+"Created" = "Ginawa noong";
+"Updated" = "Binago noong";

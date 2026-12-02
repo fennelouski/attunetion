@@ -628,3 +628,7 @@
 "Personalized intentions" = "Персональные намерения";
 "Guides & legal" = "Руководства и правовые сведения";
 "Data on this device" = "Данные на этом устройстве";
+
+/* Intention details */
+"Created" = "Создано";
+"Updated" = "Обновлено";

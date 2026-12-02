@@ -608,3 +608,7 @@
 "Guides & legal" = "Guides & legal";
 "Data on this device" = "Data on this device";
 "\"%@\"" = "\"%@\"";
+
+/* Intention details */
+"Created" = "Created";
+"Updated" = "Updated";

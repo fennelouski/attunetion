@@ -610,3 +610,7 @@
 "This Month" = "Dieser Monat";
 "No intention set" = "Keine Intention festgelegt";
 "Tap to create" = "Tippe, um eine zu erstellen";
+
+/* Intention details */
+"Created" = "Erstellt am";
+"Updated" = "Aktualisiert am";

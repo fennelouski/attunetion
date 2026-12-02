@@ -628,3 +628,7 @@
 "Personalized intentions" = "Intenzioni personalizzate";
 "Guides & legal" = "Guide e informazioni legali";
 "Data on this device" = "Dati su questo dispositivo";
+
+/* Intention details */
+"Created" = "Creata il";
+"Updated" = "Aggiornata il";

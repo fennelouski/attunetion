@@ -626,3 +626,7 @@
 "This Month" = "เดือนนี้";
 "No intention set" = "ยังไม่ได้ตั้งเจตนา";
 "Tap to create" = "แตะเพื่อสร้าง";
+
+/* Intention details */
+"Created" = "สร้างเมื่อ";
+"Updated" = "อัปเดตเมื่อ";

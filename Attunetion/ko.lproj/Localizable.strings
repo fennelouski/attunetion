@@ -626,3 +626,7 @@
 "This Month" = "이번 달";
 "No intention set" = "설정된 의도가 없음";
 "Tap to create" = "탭하여 만들기";
+
+/* Intention details */
+"Created" = "만든 날";
+"Updated" = "수정한 날";

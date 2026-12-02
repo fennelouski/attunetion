@@ -288,31 +288,45 @@ struct IntentionDetailView: View {
     }
 }
 
-struct DetailRow: View {
+private struct DetailRow: View {
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject var themeManager: AppThemeManager
-    let label: String
+    let label: LocalizedStringKey
     let value: String
     
-    init(label: String, value: String, themeManager: AppThemeManager) {
+    init(label: LocalizedStringKey, value: String, themeManager: AppThemeManager) {
         self.label = label
         self.value = value
         self.themeManager = themeManager
     }
     
     var body: some View {
-        HStack {
-            Text(label)
-                .font(.system(size: 14, weight: .regular, design: .default))
-                .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-            Spacer()
-            Text(value)
-                .font(.system(size: 14, weight: .regular, design: .default))
-                .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                .lineLimit(nil)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.trailing)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                title
+                detail
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                title
+                Spacer(minLength: 12)
+                detail.multilineTextAlignment(.trailing)
+            }
         }
+    }
+
+    private var title: some View {
+        Text(label)
+            .font(.subheadline)
+            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
+    }
+
+    private var detail: some View {
+        Text(verbatim: value)
+            .font(.subheadline)
+            .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

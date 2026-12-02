@@ -628,3 +628,7 @@
 "Personalized intentions" = "Personliga intentioner";
 "Guides & legal" = "Guider och juridik";
 "Data on this device" = "Data på den här enheten";
+
+/* Intention details */
+"Created" = "Skapad";
+"Updated" = "Uppdaterad";

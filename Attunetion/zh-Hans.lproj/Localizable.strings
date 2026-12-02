@@ -626,3 +626,7 @@
 "This Month" = "本月";
 "No intention set" = "尚未设定意图";
 "Tap to create" = "轻点以创建";
+
+/* Intention details */
+"Created" = "创建于";
+"Updated" = "更新于";

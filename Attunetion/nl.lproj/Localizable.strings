@@ -626,3 +626,7 @@
 "This Month" = "Deze maand";
 "No intention set" = "Geen intentie ingesteld";
 "Tap to create" = "Tik om er een te maken";
+
+/* Intention details */
+"Created" = "Aangemaakt op";
+"Updated" = "Bijgewerkt op";
