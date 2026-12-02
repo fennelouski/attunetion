@@ -38,21 +38,12 @@ struct WidgetSetupPage: View {
                                 .font(.system(size: 60, weight: .ultraLight))
                                 .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
 
-                            VStack(spacing: 16) {
-                                Text(String(localized: "Your intention,"))
-                                    .font(.system(size: 28, weight: .light, design: .default))
-                                    .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(nil)
-
-                                Text(String(localized: "always visible"))
-                                    .font(.system(size: 28, weight: .light, design: .default))
-                                    .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(nil)
-                            }
+                            Text("Keep your intention in view")
+                                .font(.title2.weight(.light))
+                                .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 24)
 
                             Text(String(localized: "Add a widget to your home screen or lock screen to keep your intention in sight"))
                                 .font(.system(size: 17, weight: .light, design: .default))

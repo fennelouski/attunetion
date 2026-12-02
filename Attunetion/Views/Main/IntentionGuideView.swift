@@ -16,6 +16,11 @@ struct IntentionGuideView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #if os(iOS)
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var isShortContent = false
+    #endif
     @EnvironmentObject var themeManager: AppThemeManager
     @StateObject private var animationSpeedManager = AnimationSpeedManager.shared
     
@@ -146,6 +151,20 @@ struct IntentionGuideView: View {
     private var progress: Double {
         Double(currentStep + 1) / Double(steps.count)
     }
+
+    private var isShortViewport: Bool {
+        #if os(iOS)
+        verticalSizeClass == .compact || isShortContent
+        #else
+        false
+        #endif
+    }
+
+    private var actionLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
     
     var body: some View {
         NavigationStack {
@@ -212,16 +231,17 @@ struct IntentionGuideView: View {
                                 }
                                 
                                 Text(currentGuideStep.title)
-                                    .font(.system(size: 24, weight: .light, design: .default))
+                                    .font(.title2.weight(.light))
                                     .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                                     .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 
                                 Text(currentGuideStep.description)
-                                    .font(.system(size: 14, weight: .regular, design: .default))
+                                    .font(.subheadline)
                                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                                     .multilineTextAlignment(.center)
                                     .lineSpacing(4)
-                                    .padding(.horizontal, 40)
+                                    .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 16 : 32)
                             }
                             .padding(.top, 40)
                             
@@ -383,7 +403,7 @@ struct IntentionGuideView: View {
                     // Bottom buttons
                     VStack(spacing: 16) {
                         if currentStep < steps.count - 1 {
-                            HStack(spacing: 12) {
+                            actionLayout {
                                 // Back button (only show if not on first step)
                                 if currentStep > 0 {
                                     SecondaryButton("Back", themeManager: themeManager) {
@@ -402,9 +422,9 @@ struct IntentionGuideView: View {
                                 .frame(height: 44)
                                 #endif
                             }
-                            .padding(.horizontal, 40)
+                            .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 16 : 32)
                         } else {
-                            HStack(spacing: 12) {
+                            actionLayout {
                                 // Back button on final step
                                 SecondaryButton("Back", themeManager: themeManager) {
                                     handleBack()
@@ -428,18 +448,19 @@ struct IntentionGuideView: View {
                                 .frame(height: 44)
                                 #endif
                             }
-                            .padding(.horizontal, 40)
+                            .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 16 : 32)
                         }
                     }
-                    .padding(.vertical, 24)
-                    
-                    // Page indicator
-                    OnboardingPageIndicator(
-                        currentPage: currentStep,
-                        pageCount: steps.count,
-                        themeManager: themeManager
-                    )
-                    .padding(.bottom, 16)
+                    .padding(.vertical, isShortViewport ? 6 : 24)
+
+                    if !isShortViewport {
+                        OnboardingPageIndicator(
+                            currentPage: currentStep,
+                            pageCount: steps.count,
+                            themeManager: themeManager
+                        )
+                        .padding(.bottom, 16)
+                    }
                     #if os(macOS)
                     .padding(.bottom, 20)
                     #endif
@@ -480,9 +501,12 @@ struct IntentionGuideView: View {
             #else
             .navigationTitle(String(localized: "Getting Started"))
             .navigationBarTitleDisplayMode(.inline)
+            #if os(iOS)
+            .onGeometryChange(for: Bool.self) { $0.size.height < 430 } action: { isShortContent = $0 }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Close")) {
+                    Button("Close", systemImage: "xmark") {
                         dismiss()
                     }
                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
@@ -1428,6 +1452,15 @@ struct IntentionPack: Identifiable {
     let monthly: String
     let weekly: String
     let daily: String
+
+    init(name: LocalizedStringResource, description: LocalizedStringResource,
+         monthly: LocalizedStringResource, weekly: LocalizedStringResource, daily: LocalizedStringResource) {
+        self.name = String(localized: name)
+        self.description = String(localized: description)
+        self.monthly = String(localized: monthly)
+        self.weekly = String(localized: weekly)
+        self.daily = String(localized: daily)
+    }
 }
 
 extension IntentionPack {
@@ -1680,7 +1713,7 @@ struct IntentionSummaryCard: View {
                 .frame(width: 32)
             
             VStack(alignment: .leading, spacing: 4) {
-                Text(scope.rawValue.capitalized)
+                Text(scope.displayName)
                     .font(.system(size: 12, weight: .semibold, design: .default))
                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                 
@@ -1809,7 +1842,7 @@ struct AIIntentionGeneratorView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) {
+                    Button("Cancel", systemImage: "xmark") {
                         dismiss()
                     }
                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
@@ -1907,7 +1940,7 @@ struct IntentionPackPreviewView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Close")) {
+                    Button("Close", systemImage: "xmark") {
                         dismiss()
                     }
                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())

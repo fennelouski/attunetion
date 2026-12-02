@@ -14,9 +14,9 @@ struct SearchBar: View {
     @Environment(\.colorScheme) var colorScheme
     @Binding var text: String
     @ObservedObject var themeManager: AppThemeManager
-    var placeholder: String = "Search intentions..."
+    let placeholder: LocalizedStringKey
     
-    init(text: Binding<String>, themeManager: AppThemeManager, placeholder: String = "Search intentions...") {
+    init(text: Binding<String>, themeManager: AppThemeManager, placeholder: LocalizedStringKey = "Search intentions...") {
         self._text = text
         self.themeManager = themeManager
         self.placeholder = placeholder
@@ -98,6 +98,7 @@ struct SearchBar: View {
                         .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Clear Search")
             }
         }
         .padding(.horizontal, horizontalPadding)

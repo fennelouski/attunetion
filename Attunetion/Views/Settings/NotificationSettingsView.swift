@@ -432,13 +432,13 @@ struct NotificationSettingsView: View {
     private var permissionStatusText: String {
         switch authorizationStatus {
         case .authorized:
-            return "You'll receive reminders based on your settings"
+            return String(localized: "You'll receive reminders based on your settings")
         case .denied:
-            return "Notifications are disabled in Settings"
+            return String(localized: "Notifications are disabled in Settings")
         case .notDetermined:
-            return "Enable notifications to get reminders"
+            return String(localized: "Enable notifications to get reminders")
         default:
-            return "Notification status unknown"
+            return String(localized: "Notification status unknown")
         }
     }
     
@@ -511,8 +511,9 @@ struct NotificationSettingsView: View {
         isRequestingPermission = true
         defer { isRequestingPermission = false }
         
-        let granted = await NotificationManager.shared.requestAuthorization()
-        
+        let settings = preferencesRepository.getPreferences()?.notificationSettings ?? NotificationSettings()
+        let granted = await NotificationManager.shared.requestAuthorization(scheduling: settings)
+
         if !granted {
             showPermissionAlert = true
         }

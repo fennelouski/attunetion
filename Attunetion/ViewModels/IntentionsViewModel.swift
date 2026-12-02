@@ -36,6 +36,7 @@ class IntentionsViewModel {
     private var repository: IntentionRepository
     private var themeRepository: ThemeRepository
     private let modelContext: ModelContext
+    private var referenceDate = Date()
     
     var intentions: [Intention] = []
     var searchQuery: String = "" {
@@ -63,13 +64,11 @@ class IntentionsViewModel {
     
     /// Load intentions from repository based on current filters
     func loadIntentions() {
+        referenceDate = Date()
         // Reset selectedScope if it's no longer available (before applying filters)
-        if let selectedScope = selectedScope, let availableScopes = availableScopes {
-            if !availableScopes.contains(selectedScope) {
-                self.selectedScope = nil
-                // Return early - didSet will call loadIntentions() again
-                return
-            }
+        if let selectedScope, availableScopes?.contains(selectedScope) != true {
+            self.selectedScope = nil
+            return
         }
         
         if !searchQuery.isEmpty {
@@ -109,7 +108,7 @@ class IntentionsViewModel {
     
     /// Get the current active intention based on hierarchy (day > week > month)
     var currentIntention: Intention? {
-        return repository.getCurrentDisplayIntention()
+        return repository.getCurrentDisplayIntention(at: referenceDate)
     }
     
     /// Get all intentions except the current one

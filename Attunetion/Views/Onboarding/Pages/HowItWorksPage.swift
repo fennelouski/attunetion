@@ -32,21 +32,12 @@ struct HowItWorksPage: View {
                                 .font(.system(size: 60, weight: .ultraLight))
                                 .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
 
-                            VStack(spacing: 16) {
-                                Text(String(localized: "Set intentions for your"))
-                                    .font(.system(size: 28, weight: .light, design: .default))
-                                    .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(nil)
-
-                                Text(String(localized: "day, week, month, season, or year"))
-                                    .font(.system(size: 28, weight: .light, design: .default))
-                                    .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(nil)
-                            }
+                            Text("Set intentions for a day, week, month, season, or year.")
+                                .font(.title2.weight(.light))
+                                .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
+                                .fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 24)
 
                             // Example intentions
                             VStack(spacing: 12) {

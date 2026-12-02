@@ -72,7 +72,7 @@ struct FirstIntentionPage: View {
                             // Scope selector
                             Picker("Scope", selection: $selectedScope) {
                                 ForEach(IntentionScope.allCases, id: \.self) { scope in
-                                    Text(scope.rawValue.capitalized).tag(scope)
+                                    Text(scope.displayName).tag(scope)
                                 }
                             }
                             #if !os(watchOS)

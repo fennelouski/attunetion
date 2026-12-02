@@ -13,6 +13,11 @@ import AppKit
 
 struct IntentionsListView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
     @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject var themeManager: AppThemeManager
     @StateObject private var animationSpeedManager = AnimationSpeedManager.shared
@@ -23,9 +28,10 @@ struct IntentionsListView: View {
     @State private var navigationPath: [UUID] = []
     @State private var showingMissingIntention = false
     @State private var showingGuide = false
-    @State private var sortOrder: SortOrder = .newestFirst
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var openedTestScene = false
+    #endif
     @State private var isSearchBarVisible = false
-    @State private var buttonWidth: CGFloat = 0
     @AppStorage("intentionListStyle") private var intentionListStyle: IntentionListStyle = .cards
     
     init(pendingURL: Binding<URL?> = .constant(nil)) {
@@ -37,22 +43,6 @@ struct IntentionsListView: View {
         return 16
         #else
         return 20
-        #endif
-    }
-    
-    private var toolbarButtonFontSize: CGFloat {
-        #if os(iOS)
-        return 18
-        #else
-        return 16
-        #endif
-    }
-    
-    private var toolbarButtonSize: CGFloat {
-        #if os(iOS)
-        return 44
-        #else
-        return 32
         #endif
     }
     
@@ -131,73 +121,11 @@ struct IntentionsListView: View {
         #endif
     }
     
-    private var emptyStateTitleFontSize: CGFloat {
-        #if os(watchOS)
-        return 18
-        #else
-        return 28
-        #endif
-    }
-    
-    private var emptyStateTitleFontDesign: Font.Design {
-        #if os(watchOS)
-        return .rounded
-        #else
-        return .default
-        #endif
-    }
-    
-    private var emptyStateSubtitleFontSize: CGFloat {
-        #if os(watchOS)
-        return 13
-        #else
-        return 16
-        #endif
-    }
-    
-    private var emptyStateSubtitleFontDesign: Font.Design {
-        #if os(watchOS)
-        return .rounded
-        #else
-        return .default
-        #endif
-    }
-    
-    private var emptyStateHorizontalPadding: CGFloat {
-        #if os(watchOS)
-        return 16
-        #else
-        return 40
-        #endif
-    }
-    
-    // Guide button styling for macOS
-    #if os(macOS)
-    private var guideFontSize: CGFloat { 16 }
-    private var guideVerticalPadding: CGFloat { 14 }
-    private var guideHorizontalPadding: CGFloat { 16 }
-    private var guideTopPadding: CGFloat { 12 }
-    private var createButtonFontSize: CGFloat { 19 }
-    private var createButtonHeight: CGFloat { 52 }
-    private var createButtonCornerRadius: CGFloat { 14 }
-    private var createButtonShadowRadius: CGFloat { 8 }
-    private var createButtonShadowY: CGFloat { 4 }
-    #else
-    private var guideFontSize: CGFloat { 15 }
-    private var guideVerticalPadding: CGFloat { 12 }
-    private var guideHorizontalPadding: CGFloat { 0 }
-    private var guideTopPadding: CGFloat { 4 }
-    private var createButtonFontSize: CGFloat { 17 }
-    private var createButtonHeight: CGFloat { 50 }
-    private var createButtonCornerRadius: CGFloat { 12 }
-    private var createButtonShadowRadius: CGFloat { 6 }
-    private var createButtonShadowY: CGFloat { 2 }
-    #endif
-    
+    private var guideTopPadding: CGFloat { 8 }
+
     /// Check if search button should be shown (requires at least 3 intentions)
     private var shouldShowSearchButton: Bool {
-        guard let viewModel = viewModel else { return false }
-        return viewModel.intentions.count >= 3
+        storedIntentions.count >= 3
     }
     
     var body: some View {
@@ -209,262 +137,28 @@ struct IntentionsListView: View {
                         AppBackground(themeManager: themeManager)
                             .ignoresSafeArea()
                         
-                        VStack(spacing: 0) {
-                            // Search bar (conditionally shown)
-                            if isSearchBarVisible {
-                                SearchBar(
-                                    text: Binding(
-                                        get: { viewModel.searchQuery },
-                                        set: { viewModel.searchQuery = $0 }
-                                    ),
-                                    themeManager: themeManager
-                                )
-                                .padding(.horizontal, horizontalPadding)
-                                .padding(.top, topPadding)
-                                .transition(.move(edge: .top).combined(with: .opacity))
-                            }
-                            
-                            // Scope filter (only show if multiple scope types exist)
-                            if let availableScopes = viewModel.availableScopes {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    ScopeSelector(
-                                        selectedScope: Binding(
-                                            get: { viewModel.selectedScope },
-                                            set: { viewModel.selectedScope = $0 }
-                                        ),
-                                        themeManager: themeManager,
-                                        availableScopes: availableScopes
-                                    )
-                                    .padding(.horizontal, 24)
-                                }
-                                .padding(.vertical, verticalScopePadding)
-                            }
-                            
-                            // Content
-                            if viewModel.filteredIntentions.isEmpty && viewModel.currentIntention == nil {
-                                // Empty state
-                                VStack(spacing: emptyStateVStackSpacing) {
-                                    AnimatedSparklesIcon(
-                                        size: emptyStateIconSize,
-                                        color: themeManager.accentColor(for: colorScheme).toSwiftUIColor()
-                                    )
-                                    
-                                    VStack(spacing: emptyStateInnerVStackSpacing) {
-                                        Text(String(localized: "Set your first intention"))
-                                            .font(.system(size: emptyStateTitleFontSize, weight: .light, design: emptyStateTitleFontDesign))
-                                            .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                                        
-                                        Text(String(localized: "Create a daily, weekly, or monthly intention to get started"))
-                                            .font(.system(size: emptyStateSubtitleFontSize, weight: .regular, design: emptyStateSubtitleFontDesign))
-                                            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                                            .multilineTextAlignment(.center)
-                                            .padding(.horizontal, emptyStateHorizontalPadding)
-                                    }
-                                    
-                                    // Buttons container - ensures equal width based on longest content
-                                    VStack(spacing: guideTopPadding) {
-                                        // Create Intention button (primary action) - bottom
-                                        Button(action: {
-                                            #if os(iOS)
-                                            HapticFeedback.medium()
-                                            #endif
-                                            showingNewIntention = true
-                                        }) {
-                                            Text(String(localized: "Create Intention"))
-                                                .font(.system(size: createButtonFontSize, weight: .semibold, design: .default))
-                                                .foregroundColor(themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor())
-                                                .frame(width: buttonWidth > 0 ? buttonWidth : nil)
-                                                .frame(height: createButtonHeight)
-                                                .background {
-                                                    RoundedRectangle(cornerRadius: createButtonCornerRadius, style: .continuous)
-                                                        .fill(themeManager.buttonBackgroundColor(for: colorScheme).toSwiftUIColor())
-                                                }
-                                                .shadow(
-                                                    color: themeManager.buttonBackgroundColor(for: colorScheme).toSwiftUIColor().opacity(0.3),
-                                                    radius: createButtonShadowRadius,
-                                                    x: 0,
-                                                    y: createButtonShadowY
-                                                )
-                                        }
-                                        .buttonStyle(.plain)
-                                        .frame(width: buttonWidth > 0 ? buttonWidth : nil)
-                                        
-                                        // Guide button (longer text) - top, measure its natural width
-                                        Button(action: {
-                                            #if os(iOS)
-                                            HapticFeedback.light()
-                                            #endif
-                                            showingGuide = true
-                                        }) {
-                                            HStack(spacing: 8) {
-                                                Image(systemName: "questionmark.circle")
-                                                    .font(.system(size: guideFontSize, weight: .medium))
-                                                Text(String(localized: "How to create good intentions"))
-                                                    .font(.system(size: guideFontSize, weight: .medium, design: .default))
-                                            }
-                                            .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                                            .padding(.vertical, guideVerticalPadding)
-                                            .padding(.horizontal, guideHorizontalPadding)
-                                            #if os(macOS)
-                                            .background {
-                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                    .fill(themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.1))
-                                            }
-                                            #endif
-                                        }
-                                        .buttonStyle(.plain)
-                                        .fixedSize(horizontal: buttonWidth == 0, vertical: false)
-                                        .frame(width: buttonWidth > 0 ? buttonWidth : nil)
-                                        .background(
-                                            GeometryReader { geometry in
-                                                Color.clear.preference(
-                                                    key: ButtonWidthPreferenceKey.self,
-                                                    value: geometry.size.width
-                                                )
-                                            }
-                                        )
-                                    }
-                                    .onPreferenceChange(ButtonWidthPreferenceKey.self) { width in
-                                        if width > 0 && buttonWidth == 0 {
-                                            buttonWidth = width
-                                        }
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.horizontal, horizontalPadding)
-                                    .padding(.top, 8)
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            } else {
-                                FadedScrollView(themeManager: themeManager) {
-                                    VStack(spacing: vStackSpacing) {
-                                        // Current intention card
-                                        if let current = viewModel.currentIntention {
-                                            NavigationLink(value: current.id) {
-                                                CurrentIntentionCard(
-                                                    intention: current,
-                                                    viewModel: viewModel,
-                                                    themeManager: themeManager
-                                                )
-                                                .padding(.horizontal, cardHorizontalPadding)
-                                            }
-                                            .buttonStyle(.plain)
-                                            #if os(iOS)
-                                            .onTapGesture {
-                                                HapticFeedback.light()
-                                            }
-                                            #endif
-                                        }
-                                        
-                                        // Past and future intentions
-                                        if !viewModel.pastAndFutureIntentions.isEmpty {
-                                            VStack(alignment: .leading, spacing: 16) {
-                                                HStack {
-                                                    Text(String(localized: "All Intentions"))
-                                                        .font(.system(size: 20, weight: .light, design: .default))
-                                                        .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                                                    
-                                                    Spacer()
-                                                    
-                                                    #if os(watchOS)
-                                                    Picker("Sort", selection: $sortOrder) {
-                                                        ForEach(SortOrder.allCases, id: \.self) { order in
-                                                            Text(order.localizedName).tag(order)
-                                                        }
-                                                    }
-                                                    .onChange(of: sortOrder) { oldValue, newValue in
-                                                        viewModel.sortOrder = newValue
-                                                    }
-                                                    #else
-                                                    Menu {
-                                                        ForEach(SortOrder.allCases, id: \.self) { order in
-                                                            Button(action: {
-                                                                sortOrder = order
-                                                                viewModel.sortOrder = order
-                                                            }) {
-                                                                HStack {
-                                                                    Text(order.localizedName)
-                                                                    if sortOrder == order {
-                                                                        Image(systemName: "checkmark")
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    } label: {
-                                                        HStack(spacing: 6) {
-                                                            Text(String(localized: "Sort"))
-                                                                .font(.system(size: 14, weight: .medium, design: .default))
-                                                                .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                                                            Image(systemName: "arrow.up.arrow.down")
-                                                                .font(.system(size: 12, weight: .medium))
-                                                                .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                                                        }
-                                                    }
-                                                    #endif
-                                                }
-                                                .padding(.horizontal, 24)
+                        GeometryReader { geometry in
+                            let fold = verticalFold(in: geometry)
+                            let margins = foldMargins(for: fold, width: geometry.size.width)
+                            VStack(spacing: 0) {
+                                controls
+                                    .padding(.leading, margins.leading)
+                                    .padding(.trailing, margins.trailing)
 
-                                                VStack(spacing: intentionListStyle == .separators ? 0 : vStackSpacing) {
-                                                    ForEach(viewModel.pastAndFutureIntentions) { intention in
-                                                        VStack(spacing: 0) {
-                                                            NavigationLink(value: intention.id) {
-                                                                intentionRow(for: intention)
-                                                                .padding(.horizontal, cardHorizontalPadding)
-                                                            }
-                                                            .buttonStyle(.plain)
-                                                            #if os(iOS)
-                                                            .onTapGesture {
-                                                                HapticFeedback.light()
-                                                            }
-                                                            #endif
-
-                                                            if intentionListStyle == .separators && intention.id != viewModel.pastAndFutureIntentions.last?.id {
-                                                                Divider()
-                                                                    .padding(.leading, cardHorizontalPadding + 16)
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        
-                                        // Guide button at bottom (always available)
-                                        Button(action: {
-                                            #if os(iOS)
-                                            HapticFeedback.light()
-                                            #endif
-                                            showingGuide = true
-                                        }) {
-                                            HStack(spacing: 8) {
-                                                Image(systemName: "lightbulb.fill")
-                                                    .font(.system(size: 16, weight: .medium))
-                                                Text(String(localized: "Need help? Learn how to create great intentions"))
-                                                    .font(.system(size: 15, weight: .medium, design: .default))
-                                            }
-                                            .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                                            .padding(.vertical, 14)
-                                            .padding(.horizontal, 20)
-                                            .frame(maxWidth: .infinity)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                                    .fill(themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.1))
-                                            )
-                                        }
-                                        .padding(.horizontal, cardHorizontalPadding)
-                                        .padding(.top, 8)
-                                        .padding(.bottom, verticalPadding)
-                                    }
-                                    .padding(.vertical, verticalPadding)
+                                if storedIntentions.isEmpty {
+                                    emptyLibrary
+                                        .padding(.leading, margins.leading)
+                                        .padding(.trailing, margins.trailing)
+                                } else if viewModel.filteredIntentions.isEmpty {
+                                    ContentUnavailableView.search(text: viewModel.searchQuery)
+                                        .padding(.leading, margins.leading)
+                                        .padding(.trailing, margins.trailing)
+                                } else {
+                                    intentionFeed
                                 }
-                                #if os(iOS)
-                                .refreshable {
-                                    // Pull-to-refresh: reload theme in case it changed on another device
-                                    themeManager.loadThemePreference()
-                                    viewModel.loadIntentions()
-                                }
-                                #endif
                             }
                         }
-                        .frame(maxWidth: 760)
+                        .frame(maxWidth: 960)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     .navigationTitle(String(localized: "Attunetion"))
@@ -478,73 +172,35 @@ struct IntentionsListView: View {
                     }
                     .toolbar {
                         if shouldShowSearchButton {
-                            #if os(iOS)
-                            ToolbarItem(placement: .navigationBarLeading) {
-                                Button(action: {
-                                    HapticFeedback.light()
-                                    animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
-                                        isSearchBarVisible.toggle()
-                                        if !isSearchBarVisible {
-                                            // Clear search when hiding
-                                            viewModel.searchQuery = ""
-                                        }
-                                    }
-                                }) {
-                                    Image(systemName: "magnifyingglass")
-                                        .accessibilityLabel("Search Intentions")
-                                        .font(.system(size: toolbarButtonFontSize, weight: .medium))
-                                        .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                                        .frame(width: toolbarButtonSize, height: toolbarButtonSize)
-                                }
-                            }
-                            #else
                             ToolbarItem(placement: .automatic) {
-                                Button(action: {
+                                Button("Search Intentions", systemImage: "magnifyingglass") {
                                     animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
                                         isSearchBarVisible.toggle()
-                                        if !isSearchBarVisible {
-                                            // Clear search when hiding
-                                            viewModel.searchQuery = ""
-                                        }
+                                        if !isSearchBarVisible { viewModel.searchQuery = "" }
                                     }
-                                }) {
-                                    Image(systemName: "magnifyingglass")
-                                        .accessibilityLabel("Search Intentions")
-                                        .font(.system(size: toolbarButtonFontSize, weight: .medium))
-                                        .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                                        .frame(width: toolbarButtonSize, height: toolbarButtonSize)
                                 }
+                                .labelStyle(.iconOnly)
+                                .accessibilityIdentifier("intention-search")
                             }
-                            #endif
                         }
-                        
+
                         ToolbarItem(placement: .primaryAction) {
-                            Button(action: {
+                            Button("New Intention", systemImage: "plus") {
                                 #if os(iOS)
                                 HapticFeedback.medium()
                                 #endif
                                 showingNewIntention = true
-                            }) {
-                                Image(systemName: "plus")
-                                    .accessibilityLabel("New Intention")
-                                    .font(.system(size: toolbarButtonFontSize, weight: .medium))
-                                    .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                                    .frame(width: toolbarButtonSize, height: toolbarButtonSize)
                             }
-                            .transaction { transaction in
-                                transaction.animation = nil
-                            }
+                            .labelStyle(.iconOnly)
+                            .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
+                            .accessibilityIdentifier("new-intention")
                         }
-                        
+
                         ToolbarItem(placement: .automatic) {
                             NavigationLink(destination: SettingsView()) {
-                                Image(systemName: "gearshape")
-                                    .accessibilityLabel("Settings")
-                                    .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
+                                Label("Settings", systemImage: "gearshape")
                             }
-                            .transaction { transaction in
-                                transaction.animation = nil
-                            }
+                            .labelStyle(.iconOnly)
                         }
                     }
                     .sheet(isPresented: $showingNewIntention) {
@@ -559,9 +215,9 @@ struct IntentionsListView: View {
                             viewModel?.loadIntentions()
                         }
                     }
-                    .onChange(of: viewModel.intentions.count) { oldCount, newCount in
+                    .onChange(of: shouldShowSearchButton) { _, canSearch in
                         // Hide search bar if intentions drop below 3
-                        if newCount < 3 && isSearchBarVisible {
+                        if !canSearch && isSearchBarVisible {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                                 isSearchBarVisible = false
                                 viewModel.searchQuery = ""
@@ -574,7 +230,12 @@ struct IntentionsListView: View {
                         Text("This intention may have been deleted. Open another intention or create a new one.")
                     }
                     .onChange(of: pendingURL) { _, _ in handlePendingURL() }
-                    .onAppear { handlePendingURL() }
+                    .onAppear {
+                        handlePendingURL()
+                        #if DEBUG && targetEnvironment(simulator)
+                        openTestScene()
+                        #endif
+                    }
                 }
             } else {
                 ZStack {
@@ -591,11 +252,222 @@ struct IntentionsListView: View {
             viewModel?.loadIntentions()
             WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: modelContext)
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { viewModel?.loadIntentions() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            viewModel?.loadIntentions()
+        }
         .onAppear {
             if viewModel == nil {
                 viewModel = IntentionsViewModel(modelContext: modelContext)
             }
         }
+    }
+
+    private var controls: some View {
+        VStack(spacing: 0) {
+            if isSearchBarVisible {
+                SearchBar(text: Binding(
+                    get: { viewModel.searchQuery },
+                    set: { viewModel.searchQuery = $0 }
+                ), themeManager: themeManager)
+                .padding(.horizontal, horizontalPadding)
+                .padding(.top, topPadding)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+
+            if let availableScopes = viewModel.availableScopes {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    ScopeSelector(
+                        selectedScope: Binding(
+                            get: { viewModel.selectedScope },
+                            set: { viewModel.selectedScope = $0 }
+                        ),
+                        themeManager: themeManager,
+                        availableScopes: availableScopes
+                    )
+                    .padding(.horizontal, 24)
+                }
+                .padding(.vertical, verticalScopePadding)
+            }
+        }
+    }
+
+    private var emptyLibrary: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: emptyStateVStackSpacing) {
+                    AnimatedSparklesIcon(
+                        size: emptyStateIconSize,
+                        color: themeManager.accentColor(for: colorScheme).toSwiftUIColor()
+                    )
+                    .accessibilityHidden(true)
+
+                    VStack(spacing: emptyStateInnerVStackSpacing) {
+                        Text("Set your first intention")
+                            .font(.title.weight(.light))
+                            .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
+                        Text("Create a daily, weekly, or monthly intention to get started")
+                            .font(.body)
+                            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                    VStack(spacing: guideTopPadding) {
+                        PrimaryButton("Create Intention", themeManager: themeManager) {
+                            showingNewIntention = true
+                        }
+                        TextButton("How to create good intentions", themeManager: themeManager) {
+                            showingGuide = true
+                        }
+                    }
+                    .frame(maxWidth: 360)
+                }
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: 460)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var intentionFeed: some View {
+        GeometryReader { geometry in
+            let division = verticalFold(in: geometry)
+            let sectionWidth = geometry.size.width
+            let foldPadding = foldMargins(for: division, width: sectionWidth)
+            let columns = feedColumns(width: sectionWidth, fold: division)
+
+            FadedScrollView(themeManager: themeManager) {
+                let layout = columns.map { AnyLayout(IntentionFeedColumns(leading: $0.leading, gap: $0.gap, spacing: vStackSpacing)) }
+                    ?? AnyLayout(VStackLayout(spacing: vStackSpacing))
+                layout {
+                    if let current = viewModel.currentIntention,
+                       viewModel.filteredIntentions.contains(where: { $0.id == current.id }) {
+                        NavigationLink(value: current.id) {
+                            CurrentIntentionCard(intention: current, viewModel: viewModel, themeManager: themeManager)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Color.clear.frame(height: 0).accessibilityHidden(true)
+                    }
+
+                    history
+
+                    Button {
+                        showingGuide = true
+                    } label: {
+                        Label("Need help? Learn how to create great intentions", systemImage: "lightbulb.fill")
+                            .font(.subheadline.weight(.medium))
+                            .multilineTextAlignment(.leading)
+                            .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
+                            .padding(14)
+                            .frame(maxWidth: .infinity)
+                            .background(themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.10),
+                                        in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, verticalPadding)
+                .padding(.leading, cardHorizontalPadding + (columns == nil ? foldPadding.leading : 0))
+                .padding(.trailing, cardHorizontalPadding + (columns == nil ? foldPadding.trailing : 0))
+            }
+            #if os(iOS)
+            .refreshable {
+                themeManager.loadThemePreference()
+                viewModel.loadIntentions()
+            }
+            #endif
+        }
+    }
+
+    @ViewBuilder
+    private var history: some View {
+        let intentions = viewModel.pastAndFutureIntentions
+        if intentions.isEmpty {
+            Color.clear.frame(height: 0).accessibilityHidden(true)
+        } else {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("All Intentions")
+                        .font(.title3.weight(.light))
+                        .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Picker("Sort", selection: Binding(
+                        get: { viewModel.sortOrder },
+                        set: { viewModel.sortOrder = $0 }
+                    )) {
+                        ForEach(SortOrder.allCases, id: \.self) { order in
+                            Text(order.localizedName).tag(order)
+                        }
+                    }
+                    #if !os(watchOS)
+                    .pickerStyle(.menu)
+                    #endif
+                }
+
+                VStack(spacing: intentionListStyle == .separators ? 0 : vStackSpacing) {
+                    ForEach(intentions) { intention in
+                        VStack(spacing: 0) {
+                            NavigationLink(value: intention.id) {
+                                intentionRow(for: intention)
+                            }
+                            .buttonStyle(.plain)
+
+                            if intentionListStyle == .separators && intention.id != intentions.last?.id {
+                                Divider().padding(.leading, 16)
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func verticalFold(in geometry: GeometryProxy) -> CGRect? {
+        #if os(iOS)
+        if #available(iOS 27.1, *) {
+            return geometry.reservedRegions(kind: .division)
+                .first { $0.isActive && $0.frame.height > $0.frame.width }?.frame
+        }
+        #endif
+        return nil
+    }
+
+    private func feedColumns(width: CGFloat, fold: CGRect?) -> (leading: CGFloat, gap: CGFloat)? {
+        #if os(iOS)
+        guard horizontalSizeClass == .regular, !dynamicTypeSize.isAccessibilitySize,
+              let current = viewModel.currentIntention,
+              viewModel.filteredIntentions.contains(where: { $0.id == current.id }),
+              !viewModel.pastAndFutureIntentions.isEmpty else { return nil }
+        let inset = cardHorizontalPadding
+        let minimum = CGFloat(248)
+        if let fold {
+            let leading = fold.minX - 8 - inset
+            let trailing = width - fold.maxX - 8 - inset
+            guard min(leading, trailing) >= minimum else { return nil }
+            return (leading, fold.width + 16)
+        }
+        let gap = CGFloat(24)
+        let usable = width - 2 * inset - gap
+        guard usable >= minimum * 2 else { return nil }
+        return (max(minimum, usable * 0.45), gap)
+        #else
+        return nil
+        #endif
+    }
+
+    private func foldMargins(for fold: CGRect?, width: CGFloat) -> (leading: CGFloat, trailing: CGFloat) {
+        guard let fold, fold.minX > 0, fold.maxX < width else { return (0, 0) }
+        let leading = fold.minX - 8
+        let trailing = width - fold.maxX - 8
+        return leading > trailing ? (0, width - leading) : (width - trailing, 0)
     }
 
     private func intentionRow(for intention: Intention) -> IntentionRowView {
@@ -624,10 +496,25 @@ struct IntentionsListView: View {
             break
         }
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func openTestScene() {
+        let variables = ProcessInfo.processInfo.environment
+        guard !openedTestScene, variables["ATTUNETION_TEST_LIBRARY"] == "store" else { return }
+        openedTestScene = true
+        switch variables["ATTUNETION_TEST_SCENE"] {
+        case "detail":
+            if let id = viewModel.currentIntention?.id { navigationPath = [id] }
+        case "guide": showingGuide = true
+        default: break
+        }
+    }
+    #endif
 }
 
 struct CurrentIntentionCard: View {
     @Environment(\.colorScheme) var colorScheme
+    @ScaledMetric(relativeTo: .title2) private var intentionTextSize = 28.0
     let intention: Intention
     let viewModel: IntentionsViewModel
     @ObservedObject var themeManager: AppThemeManager
@@ -673,7 +560,7 @@ struct CurrentIntentionCard: View {
                         Image(systemName: "target")
                         Text(String(localized: "AI"))
                     }
-                    .font(.system(size: 11, weight: .medium, design: .default))
+                    .font(.caption2.weight(.medium))
                     .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -685,12 +572,12 @@ struct CurrentIntentionCard: View {
             }
             
             Text(intention.text)
-                .font(.system(size: 28, weight: .light, design: .default))
+                .font(.system(size: intentionTextSize, weight: .light, design: FontOption.option(for: intention.customFont)?.design ?? .default))
                 .foregroundColor(theme?.textColorValue ?? themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                 .lineSpacing(4)
             
-            Text("\(intention.scope.rawValue.capitalized) • \(dateString)")
-                .font(.system(size: 15, weight: .regular, design: .default))
+            Text("\(intention.scope.displayName) • \(dateString)")
+                .font(.subheadline)
                 .foregroundColor(theme?.textColorValue.opacity(0.8) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
             
             if let quote = intention.quote {
@@ -698,7 +585,7 @@ struct CurrentIntentionCard: View {
                     .background(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor().opacity(0.2))
                 
                 Text(quote)
-                    .font(.system(size: 16, weight: .light, design: .default))
+                    .font(.body.weight(.light))
                     .italic()
                     .foregroundColor(theme?.textColorValue.opacity(0.9) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                     .lineSpacing(4)
@@ -756,11 +643,31 @@ private struct CurrentIntentionGradient: View {
     }
 }
 
-// PreferenceKey to measure button width
-struct ButtonWidthPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
+private struct IntentionFeedColumns: Layout {
+    let leading: CGFloat
+    let gap: CGFloat
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? leading * 2 + gap
+        let trailing = max(0, width - leading - gap)
+        let firstColumn = ProposedViewSize(width: leading, height: nil)
+        let secondColumn = ProposedViewSize(width: trailing, height: nil)
+        let focusHeight = subviews[0].sizeThatFits(firstColumn).height
+        let historyHeight = subviews[1].sizeThatFits(secondColumn).height
+        let guideHeight = subviews[2].sizeThatFits(firstColumn).height
+        return CGSize(width: width, height: max(focusHeight + spacing + guideHeight, historyHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let firstColumn = ProposedViewSize(width: leading, height: nil)
+        let secondColumn = ProposedViewSize(width: max(0, bounds.width - leading - gap), height: nil)
+        let focusHeight = subviews[0].sizeThatFits(firstColumn).height
+        subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: firstColumn)
+        subviews[1].place(at: CGPoint(x: bounds.minX + leading + gap, y: bounds.minY),
+                          anchor: .topLeading, proposal: secondColumn)
+        subviews[2].place(at: CGPoint(x: bounds.minX, y: bounds.minY + focusHeight + spacing),
+                          anchor: .topLeading, proposal: firstColumn)
     }
 }
 

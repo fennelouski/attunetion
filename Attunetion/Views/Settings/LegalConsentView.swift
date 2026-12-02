@@ -165,7 +165,7 @@ struct LegalConsentView: View {
     }
 
     @ViewBuilder
-    private func infoRow(icon: String, title: String, description: String) -> some View {
+    private func infoRow(icon: String, title: LocalizedStringKey, description: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: icon)
                 .font(.system(size: 24))
@@ -186,7 +186,7 @@ struct LegalConsentView: View {
     }
 
     @ViewBuilder
-    private func legalLink(title: String, document: String) -> some View {
+    private func legalLink(title: LocalizedStringKey, document: String) -> some View {
         let address = "https://attunetion.nathanfennel.com/legal/\(document).html"
         if let url = URL(string: address) {
             Link(destination: url) {

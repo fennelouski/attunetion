@@ -6,16 +6,18 @@
 //
 
 import SwiftUI
+import SwiftData
 
 /// Fourth page of onboarding - Notification permission request
 struct NotificationPermissionPage: View {
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject var themeManager: AppThemeManager
     
     let onContinue: () -> Void
     let onSkip: () -> Void
     
-    @State private var permissionGranted = false
+    @State private var requestingPermission = false
     
     var body: some View {
         GeometryReader { geometry in
@@ -60,9 +62,11 @@ struct NotificationPermissionPage: View {
                             PrimaryButton("Enable Notifications", themeManager: themeManager) {
                                 requestNotificationPermission()
                             }
+                            .disabled(requestingPermission)
 
                             TextButton("Maybe Later", themeManager: themeManager, action: onContinue)
                                 .padding(.top, 4)
+                                .disabled(requestingPermission)
                         }
                         .padding(.horizontal, 40)
                         .padding(.bottom, 80)
@@ -75,15 +79,14 @@ struct NotificationPermissionPage: View {
     }
     
     func requestNotificationPermission() {
+        requestingPermission = true
         Task {
-            let granted = await NotificationManager.shared.requestAuthorization()
-            permissionGranted = granted
-            
-            if granted {
-                // Auto-advance to next page after brief delay
-                try? await Task.sleep(nanoseconds: 500_000_000)
-                onContinue()
-            }
+            defer { requestingPermission = false }
+            let preferences = UserPreferencesRepository(modelContext: modelContext).getPreferences()
+            _ = await NotificationManager.shared.requestAuthorization(
+                scheduling: preferences?.notificationSettings ?? NotificationSettings()
+            )
+            onContinue()
         }
     }
 }

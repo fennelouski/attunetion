@@ -71,6 +71,17 @@ class IntentionRepository {
             guard let stored = try transaction.fetch(descriptor).first else {
                 throw IntentionSaveError.notFound
             }
+            if let period = scope.interval(containing: date),
+               stored.scope != scope || !period.contains(stored.date) || stored.date == period.end {
+                let start = period.start
+                let end = period.end
+                let conflicts = FetchDescriptor<Intention>(predicate: #Predicate<Intention> {
+                    $0.id != id && $0.date >= start && $0.date < end
+                })
+                if try transaction.fetch(conflicts).contains(where: { $0.scope == scope }) {
+                    throw IntentionSaveError.alreadyExists(scope)
+                }
+            }
             stored.text = text
             stored.scope = scope
             stored.date = date
@@ -129,9 +140,7 @@ class IntentionRepository {
     }
     
     /// Use the closest current focus, falling back through broader time spans.
-    func getCurrentDisplayIntention() -> Intention? {
-        let today = Date()
-        
+    func getCurrentDisplayIntention(at today: Date = Date()) -> Intention? {
         for scope in IntentionScope.allCases {
             if let intention = getIntention(for: today, scope: scope) { return intention }
         }
@@ -192,10 +201,10 @@ enum IntentionSaveError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .alreadyExists(let scope):
-            return "An intention already exists for this \(scope.rawValue). Edit it from the home screen, or choose another date."
+        case .alreadyExists:
+            return String(localized: "An intention already exists for this period. Edit it from the home screen, or choose another date.")
         case .notFound:
-            return "This intention is no longer saved. Your draft has been kept."
+            return String(localized: "This intention is no longer saved. Your draft has been kept.")
         }
     }
 }

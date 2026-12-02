@@ -110,6 +110,10 @@ struct SpatialPosterWidgetView: View {
             return (String(localized: "This Week"), "calendar")
         case "month":
             return (String(localized: "This Month"), "calendar.badge.clock")
+        case "season":
+            return (String(localized: "This Season"), "leaf.fill")
+        case "year":
+            return (String(localized: "This Year"), "calendar.circle")
         default:
             return (String(localized: "Today"), "sun.max.fill")
         }

@@ -60,11 +60,11 @@ struct WatchOSEditIntentionView: View {
                     VStack(spacing: WatchOSSpacing.large) {
                         // Header
                         VStack(spacing: WatchOSSpacing.small) {
-                            Text(isEditing ? "Edit Intention" : "New \(scope.rawValue.capitalized) Intention")
+                            Text(isEditing ? LocalizedStringKey("Edit Intention") : LocalizedStringKey("New Intention"))
                                 .font(WatchOSFonts.headline)
                                 .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                             
-                            Text(scope.rawValue.capitalized)
+                            Text(scope.displayName)
                                 .font(WatchOSFonts.caption)
                                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                                 .padding(.horizontal, 10)
@@ -240,15 +240,6 @@ struct WatchOSEditIntentionView: View {
         }
         
         if let existingIntention = intention {
-            // Update existing intention
-            // Check for duplicate (only if date or scope changed)
-            if (selectedDate != existingIntention.date || scope != existingIntention.scope) &&
-               viewModel.intentionExists(for: selectedDate, scope: scope) {
-                validationMessage = "An intention already exists for this \(scope.rawValue)."
-                showingValidationAlert = true
-                return
-            }
-            
             do {
                 try viewModel.updateIntention(
                     existingIntention, text: trimmedText, scope: scope, date: selectedDate

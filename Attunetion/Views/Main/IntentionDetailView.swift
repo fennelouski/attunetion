@@ -14,6 +14,7 @@ import AppKit
 #endif
 
 struct IntentionDetailView: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var intentionTextSize = 34.0
     @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject var themeManager: AppThemeManager
     let intention: Intention
@@ -68,7 +69,7 @@ struct IntentionDetailView: View {
                 // Main intention card
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text(intention.scope.rawValue.capitalized)
+                        Text(intention.scope.displayName)
                             .font(.system(size: 11, weight: .semibold, design: .default))
                             .foregroundColor(themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor())
                             .padding(.horizontal, 10)
@@ -96,12 +97,12 @@ struct IntentionDetailView: View {
                     }
                     
                     Text(intention.text)
-                        .font(.system(size: 34, weight: .light, design: .default))
+                        .font(.system(size: intentionTextSize, weight: .light, design: FontOption.option(for: intention.customFont)?.design ?? .default))
                         .foregroundColor(theme?.textColorValue ?? themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                         .lineSpacing(4)
                     
                     Text(dateString)
-                        .font(.system(size: 15, weight: .regular, design: .default))
+                        .font(.subheadline)
                         .foregroundColor(theme?.textColorValue.opacity(0.8) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                     
                     if let quote = intention.quote {
@@ -110,7 +111,7 @@ struct IntentionDetailView: View {
                             .padding(.vertical, 8)
                         
                         Text(quote)
-                            .font(.system(size: 20, weight: .light, design: .default))
+                            .font(.title3.weight(.light))
                             .italic()
                             .foregroundColor(theme?.textColorValue.opacity(0.9) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                             .padding(.top, 4)
@@ -200,8 +201,8 @@ struct IntentionDetailView: View {
                             DetailRow(label: "Theme", value: theme.name, themeManager: themeManager)
                         }
                         
-                        if let fontName = intention.customFont {
-                            DetailRow(label: "Font", value: fontName, themeManager: themeManager)
+                        if let font = FontOption.option(for: intention.customFont) {
+                            DetailRow(label: "Font", value: font.name, themeManager: themeManager)
                         }
                     }
                 }
@@ -271,7 +272,7 @@ struct IntentionDetailView: View {
         #if os(iOS) || os(visionOS)
         showingShareSheet = true
         #elseif os(macOS)
-        let text = "\(intention.text)\n\n\(intention.scope.rawValue.capitalized) • \(dateString)"
+        let text = "\(intention.text)\n\n\(intention.scope.displayName) • \(dateString)"
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
@@ -283,7 +284,7 @@ struct IntentionDetailView: View {
     }
     
     private var shareText: String {
-        "\(intention.text)\n\n\(intention.scope.rawValue.capitalized) • \(dateString)"
+        "\(intention.text)\n\n\(intention.scope.displayName) • \(dateString)"
     }
 }
 

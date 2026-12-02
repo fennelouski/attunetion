@@ -70,7 +70,7 @@ struct IntentionRowView: View {
         HStack(spacing: 16) {
             // Scope badge with optional orbital animation overlay
             ZStack {
-                Text(intention.scope.rawValue.capitalized)
+                Text(intention.scope.displayName)
                     .font(.system(size: 11, weight: .semibold, design: .default))
                     .foregroundColor(.white)
                     .padding(.horizontal, 10)
@@ -102,14 +102,14 @@ struct IntentionRowView: View {
             // Intention text
             VStack(alignment: .leading, spacing: 6) {
                 Text(intention.text)
-                    .font(.system(size: 16, weight: .regular, design: .default))
+                    .font(.system(.body, design: FontOption.option(for: intention.customFont)?.design ?? .default))
                     .lineLimit(nil)
                     .foregroundColor(primaryTextColor)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(dateString)
-                    .font(.system(size: 13, weight: .regular, design: .default))
+                    .font(.footnote)
                     .foregroundColor(secondaryTextColor)
             }
 

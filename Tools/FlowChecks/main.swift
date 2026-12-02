@@ -46,6 +46,19 @@ struct FlowChecks {
         precondition(repository.getIntention(byId: existing.id)?.id == existing.id)
         print("PASS: Duplicate batch rejected without partial inserts; existing pending edits survive the next save")
 
+        let weekly = repository.getIntention(for: today, scope: .week)!
+        let laterThisWeek = today.addingTimeInterval(3600)
+        try repository.update(weekly, text: "Revised focus", scope: .week, date: laterThisWeek)
+        precondition(repository.getIntention(for: laterThisWeek, scope: .week)?.text == "Revised focus")
+        do {
+            try repository.update(weekly, text: "Must not overwrite", scope: .day, date: tomorrow)
+            fatalError("Moving into an occupied period unexpectedly succeeded")
+        } catch IntentionSaveError.alreadyExists {
+            precondition(repository.getIntention(for: laterThisWeek, scope: .week)?.text == "Revised focus")
+            precondition(repository.getIntention(for: tomorrow, scope: .day)?.text == "Tomorrow")
+        }
+        print("PASS: Edits within the same period succeed and moves into occupied periods leave both entries intact")
+
         let readOnly = try ModelContainer(for: schema, configurations: ModelConfiguration(
             schema: schema, url: folder.appendingPathComponent("flow.store"), allowsSave: false, cloudKitDatabase: .none
         ))

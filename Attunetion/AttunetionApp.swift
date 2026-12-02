@@ -16,6 +16,14 @@ struct AttunetionApp: App {
     // This avoids accessing @MainActor OnboardingManager during property initialization
     @State private var showOnboarding = true
     @State private var onboardingCompletionID = UUID()
+
+    private static var testStoreID: UUID? {
+        #if DEBUG && targetEnvironment(simulator)
+        ProcessInfo.processInfo.environment["ATTUNETION_TEST_STORE"].flatMap(UUID.init(uuidString:))
+        #else
+        nil
+        #endif
+    }
     
     var sharedModelContainer: ModelContainer = {
         // Versioned schema preserves the existing app-private store.
@@ -36,6 +44,36 @@ struct AttunetionApp: App {
                 configurations: config
             )
         }
+
+        #if DEBUG && targetEnvironment(simulator)
+        if let testStoreID = Self.testStoreID {
+            let url = URL.cachesDirectory.appending(path: "Attunetion-\(testStoreID.uuidString).store")
+            let container = try! makeContainer(config: ModelConfiguration(url: url, cloudKitDatabase: .none))
+            let fixture = ProcessInfo.processInfo.environment["ATTUNETION_TEST_LIBRARY"]
+            if fixture == "1" || fixture == "store" {
+                let repository = IntentionRepository(modelContext: container.mainContext)
+                if repository.getAll().isEmpty {
+                    let today = Date()
+                    if fixture == "store" {
+                        let theme = PresetThemes.getAll()[0]
+                        try! ThemeRepository(modelContext: container.mainContext).create(theme)
+                        try! repository.create([
+                            Intention(text: String(localized: "Be present"), scope: .day, date: today, themeId: theme.id, customFont: "serif"),
+                            Intention(text: String(localized: "Create space for reading"), scope: .week, date: today),
+                            Intention(text: String(localized: "Focus on what matters most"), scope: .month, date: today),
+                        ])
+                    } else {
+                        try! repository.create([
+                            Intention(text: "Practice mindful listening", scope: .day, date: today),
+                            Intention(text: "Make time for movement", scope: .week, date: today),
+                            Intention(text: "Stay curious", scope: .month, date: today),
+                        ])
+                    }
+                }
+            }
+            return container
+        }
+        #endif
 
         do {
             let container = try makeContainer(config: cloudKitConfig)
@@ -128,6 +166,8 @@ struct AttunetionApp: App {
                     // Only show onboarding if not completed AND no existing intentions
                     showOnboarding = !OnboardingManager.shared.hasCompletedOnboarding && !hasIntentions
                     #endif
+
+                    guard Self.testStoreID == nil else { return }
                     
                     // Check backend health on app launch
                     Task { @MainActor in

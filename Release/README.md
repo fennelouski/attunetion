@@ -2,6 +2,12 @@
 
 Track remaining work in the [shared project task list](../TASKS.md).
 
+**December 2, 2026 · iOS 1.0.1 (14).** Xcode 27.1 archived and exported the iOS build with its widget and Watch companion. Apple acknowledged the upload at 11:53 CET, and TestFlight showed build 14 processing. The signed export SHA-256 is `f809c3355d46353a028e0529c9375a08f3d2029cb3751ea034dfeea5a7abb532`. The app and widget bundles each contain 14 localizations. [Duo layout and verification matrix](IPHONE_DUO.md).
+
+Apple’s December 2 reply asked for the latest iOS build so review could resume. The existing App Store Connect draft showed build 11 selected and English (U.S.) as its only listing localization at preflight.
+
+CloudKit Console confirmed that the production schema was deployed and read back all five SwiftData record types alongside Users. The promotion added only the five types and their indexes, with zero security-role changes. The record types have no public database grants. A production create, edit and delete round trip between signed-in devices still needs verification.
+
 **November 27, 2026 · TestFlight 1.0.1 (13).** Xcode confirmed successful uploads and the start of Apple processing for iOS with its Watch companion, macOS and visionOS. This build adds the rounded, animated intention card. Tester availability still needs confirmation in App Store Connect.
 
 **November 22, 2026 · 1.0.1 (11) · Hold submission.** Apple processed the three signed builds and each platform draft has build 11 selected. The iOS archive includes Watch and supports iPhone, iPhone Duo and iPad. The shared Apple ID is 6757886472. The nine answers were sent in the original App Review thread. Build 11 awaits Apple’s response before resubmission.

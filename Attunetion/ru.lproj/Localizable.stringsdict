@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%lld reminder types</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@typeCount@</string>
+		<key>typeCount</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld типа напоминаний</string>
+			<key>many</key>
+			<string>%lld типов напоминаний</string>
+			<key>one</key>
+			<string>%lld тип напоминаний</string>
+			<key>other</key>
+			<string>%lld типа напоминаний</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

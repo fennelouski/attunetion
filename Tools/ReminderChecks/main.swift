@@ -23,5 +23,21 @@ struct ReminderChecks {
         precondition(resumed == [date(11, 3, 8), date(11, 5, 8)])
         precondition(first.allSatisfy { calendar.component(.hour, from: $0) == 8 })
         print("PASS: Every-other-day reminders keep their start-date parity and local time across month and daylight-saving boundaries")
+
+        let daily = NotificationManager.reminderDates(matching: time, repeats: true, skipping: [0, 6])
+        precondition(daily.compactMap { $0.components.weekday } == [2, 3, 4, 5, 6])
+        precondition(daily.allSatisfy { $0.repeats && $0.components.hour == 8 })
+
+        var monthlyTime = time
+        monthlyTime.day = 1
+        let monthly = NotificationManager.reminderDates(
+            matching: monthlyTime, repeats: true, skipping: [0, 6], after: anchor, calendar: calendar
+        )
+        precondition(!monthly.isEmpty)
+        precondition(monthly.allSatisfy {
+            guard !$0.repeats, let reminder = calendar.date(from: $0.components) else { return false }
+            return calendar.component(.day, from: reminder) == 1 && !calendar.isDateInWeekend(reminder)
+        })
+        print("PASS: Daily and monthly reminder triggers honor selected quiet days")
     }
 }

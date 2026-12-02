@@ -109,7 +109,7 @@ struct NewIntentionView: View {
                     // Scope selector
                     Picker(String(localized: "Scope"), selection: $selectedScope) {
                         ForEach(IntentionScope.allCases, id: \.self) { scope in
-                            Text(scope.rawValue.capitalized).tag(scope)
+                            Text(scope.displayName).tag(scope)
                         }
                     }
                     .onChange(of: selectedScope) { _, _ in
@@ -270,7 +270,7 @@ struct NewIntentionView: View {
                     #endif
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button("Save", systemImage: "checkmark") {
                         saveIntention()
                     }
                     .buttonStyle(.borderedProminent)
@@ -305,8 +305,9 @@ struct NewIntentionView: View {
                 }
             }
             .onAppear {
-                loadAppearanceDefaults()
+                guard !hasLoadedAppearanceDefaults else { return }
                 selectedDate = defaultDateForScope
+                loadAppearanceDefaults()
                 #if os(iOS)
                 // Focus the text editor when view appears and text is empty
                 if intentionText.isEmpty {
@@ -451,7 +452,7 @@ struct IntentionPreviewCard: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(scope.rawValue.capitalized)
+            Text(scope.displayName)
                 .font(.system(size: 11, weight: .semibold, design: .default))
                 .foregroundColor(themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor())
                 .padding(.horizontal, 10)

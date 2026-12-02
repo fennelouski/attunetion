@@ -73,12 +73,12 @@ struct ScopeSelector: View {
     var body: some View {
         HStack(spacing: buttonSpacing) {
             // "All" button
-            scopeButton(label: "All", isSelected: selectedScope == nil) {
+            scopeButton(label: String(localized: "All"), isSelected: selectedScope == nil) {
                 selectedScope = nil
             }
             // Scope buttons (only show available scopes)
             ForEach(availableScopes, id: \.self) { scope in
-                scopeButton(label: scope.rawValue.capitalized, isSelected: selectedScope == scope) {
+                scopeButton(label: scope.displayName, isSelected: selectedScope == scope) {
                     selectedScope = selectedScope == scope ? nil : scope
                 }
             }

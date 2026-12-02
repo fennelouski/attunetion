@@ -5,6 +5,16 @@ import Foundation
 enum IntentionScope: String, Codable, CaseIterable, Hashable, Sendable {
     case day, week, month, season, year
 
+    var displayName: String {
+        switch self {
+        case .day: String(localized: "Day")
+        case .week: String(localized: "Week")
+        case .month: String(localized: "Month")
+        case .season: String(localized: "Season")
+        case .year: String(localized: "Year")
+        }
+    }
+
     func interval(containing date: Date, calendar: Calendar = .current) -> DateInterval? {
         switch self {
         case .day: return calendar.dateInterval(of: .day, for: date)

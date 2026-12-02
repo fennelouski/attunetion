@@ -30,7 +30,7 @@ struct AboutView: View {
                                 .font(.system(size: 36, weight: .light, design: .default))
                                 .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                             
-                            Text(String(localized: "Version 1.0.0"))
+                            Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                                 .font(.system(size: 15, weight: .regular, design: .default))
                                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                         }
@@ -63,7 +63,7 @@ struct AboutView: View {
                                 legalLink(title: String(localized: "End User License Agreement"), document: "eula")
                             }
 
-                            Text(String(localized: "Your intentions and preferences are saved on this device. iCloud sync is not configured in this release. When you use suggestion features, we may share data with third-party services with your consent."))
+                            Text("Your intentions and preferences are saved on this device. With iCloud enabled, they can sync across your devices. If you choose to use AI suggestions, the app sends the relevant text to OpenAI through the Attunetion service with your consent.")
                                 .font(.system(size: 14, weight: .regular, design: .default))
                                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                                 .lineSpacing(4)

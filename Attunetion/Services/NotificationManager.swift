@@ -13,10 +13,12 @@ import UserNotifications
 class NotificationManager {
     static let shared = NotificationManager()
     
+    private var schedulingTask: Task<Void, Never>?
+
     private init() {}
     
     /// Request notification authorization from the user
-    func requestAuthorization() async -> Bool {
+    private func requestAuthorization() async -> Bool {
         do {
             #if os(watchOS)
             let granted = try await UNUserNotificationCenter.current().requestAuthorization(
@@ -33,6 +35,12 @@ class NotificationManager {
             return false
         }
     }
+
+    func requestAuthorization(scheduling settings: NotificationSettings) async -> Bool {
+        guard await requestAuthorization() else { return false }
+        await scheduleAllNotifications(settings: settings)
+        return true
+    }
     
     /// Check current authorization status
     func getAuthorizationStatus() async -> UNAuthorizationStatus {
@@ -47,8 +55,28 @@ class NotificationManager {
     
     /// Schedule all notifications based on user settings
     func scheduleAllNotifications(settings: NotificationSettings) async {
-        // Cancel all existing notifications first
-        await cancelAllNotifications()
+        await enqueueScheduleReplacement(settings: settings)
+    }
+
+    func cancelAllNotifications() async {
+        await enqueueScheduleReplacement(settings: nil)
+    }
+
+    private func enqueueScheduleReplacement(settings: NotificationSettings?) async {
+        let previous = schedulingTask
+        let current = Task {
+            await previous?.value
+            UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+            guard let settings else { return }
+            await replaceScheduledNotifications(settings: settings)
+        }
+        schedulingTask = current
+        await current.value
+    }
+
+    private func replaceScheduledNotifications(settings: NotificationSettings) async {
+        let status = await getAuthorizationStatus()
+        guard status == .authorized || status == .provisional else { return }
 
         if settings.frequency != .everyOtherDay {
             UserDefaults.standard.removeObject(forKey: "everyOtherDayReminderAnchor")
@@ -79,13 +107,13 @@ class NotificationManager {
         
         // Also handle legacy settings for backward compatibility
         if settings.dailyEnabled, let time = settings.dailyTime {
-            await scheduleDailyNotification(time: time)
+            await scheduleDailyNotification(time: time, settings: settings)
         }
         if settings.weeklyEnabled, let time = settings.weeklyTime {
-            await scheduleWeeklyNotification(day: settings.weeklyDay, time: time)
+            await scheduleWeeklyNotification(day: settings.weeklyDay, time: time, settings: settings)
         }
         if settings.monthlyEnabled, let time = settings.monthlyTime {
-            await scheduleMonthlyNotification(day: settings.monthlyDay, time: time)
+            await scheduleMonthlyNotification(day: settings.monthlyDay, time: time, settings: settings)
         }
     }
     
@@ -277,42 +305,72 @@ class NotificationManager {
         body: String,
         dateComponents: DateComponents,
         settings: NotificationSettings,
-        repeats: Bool = true
+        repeats: Bool = true,
+        category: String? = nil
     ) async {
-        // Check if this time falls within blackout period
-        if settings.blackoutEnabled {
-            if isInBlackoutPeriod(dateComponents: dateComponents, settings: settings) {
-                return
-            }
-        }
-        
-        // Check if this day is in blackout days
-        if let weekday = dateComponents.weekday, settings.blackoutDays.contains(weekday - 1) {
+        if settings.blackoutEnabled && isInBlackoutPeriod(dateComponents: dateComponents, settings: settings) {
             return
         }
-        
+
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
-        
-        // Determine category based on enabled types
-        if settings.enabledTypes.contains(.reminderToAdd) {
-            content.categoryIdentifier = "DAILY_INTENTION"
-        } else {
-            content.categoryIdentifier = "GENERAL_REMINDER"
-        }
-        
-        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: repeats)
-        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
-        
-        do {
-            try await UNUserNotificationCenter.current().add(request)
-        } catch {
-            print("Error scheduling notification \(identifier): \(error)")
+        content.categoryIdentifier = category ?? (settings.enabledTypes.contains(.reminderToAdd)
+            ? "DAILY_INTENTION" : "GENERAL_REMINDER")
+
+        let dates = Self.reminderDates(
+            matching: dateComponents,
+            repeats: repeats,
+            skipping: settings.blackoutEnabled ? settings.blackoutDays : []
+        )
+        for (index, date) in dates.enumerated() {
+            let trigger = UNCalendarNotificationTrigger(dateMatching: date.components, repeats: date.repeats)
+            let requestID = dates.count == 1 ? identifier : "\(identifier)-\(index)"
+            let request = UNNotificationRequest(identifier: requestID, content: content, trigger: trigger)
+            do {
+                try await UNUserNotificationCenter.current().add(request)
+            } catch {
+                print("Error scheduling notification \(requestID): \(error)")
+            }
         }
     }
-    
+
+    static func reminderDates(
+        matching components: DateComponents,
+        repeats: Bool,
+        skipping skippedDays: Set<Int>,
+        after now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> [(components: DateComponents, repeats: Bool)] {
+        guard !skippedDays.isEmpty else { return [(components, repeats)] }
+        if let weekday = components.weekday {
+            return skippedDays.contains(weekday - 1) ? [] : [(components, repeats)]
+        }
+        guard repeats else { return [(components, false)] }
+        if components.day == nil {
+            return (1...7).filter { !skippedDays.contains($0 - 1) }.map { weekday in
+                var weekly = components
+                weekly.weekday = weekday
+                return (weekly, true)
+            }
+        }
+
+        // Month dates rotate through weekdays. Schedule the next eight occurrences
+        // individually so quiet days can be honored within the pending reminder limit.
+        var next = now
+        var result: [(DateComponents, Bool)] = []
+        for _ in 0..<8 {
+            guard let date = calendar.nextDate(after: next, matching: components, matchingPolicy: .nextTime) else { break }
+            next = date
+            if !skippedDays.contains(calendar.component(.weekday, from: date) - 1) {
+                let exact = calendar.dateComponents([.era, .year, .month, .day, .hour, .minute], from: date)
+                result.append((exact, false))
+            }
+        }
+        return result
+    }
+
     private func isInBlackoutPeriod(dateComponents: DateComponents, settings: NotificationSettings) -> Bool {
         guard let hour = dateComponents.hour, let minute = dateComponents.minute else {
             return false
@@ -332,13 +390,13 @@ class NotificationManager {
     
     private func getNotificationTitle(for types: Set<NotificationType>, isMorning: Bool = true) -> String {
         if types.contains(.reminderToAdd) {
-            return isMorning ? "Time to set your intention" : "Evening check-in"
+            return isMorning ? String(localized: "Time to set your intention") : String(localized: "Evening check-in")
         } else if types.contains(.reminderOfIntention) {
-            return "Your intention for today"
+            return String(localized: "Your intention for today")
         } else if types.contains(.encouragement) {
-            return "A little encouragement"
+            return String(localized: "A little encouragement")
         } else {
-            return "Daily reminder"
+            return String(localized: "Daily reminder")
         }
     }
     
@@ -347,24 +405,24 @@ class NotificationManager {
         
         if types.contains(.reminderToAdd) {
             if frequency == .twiceDaily {
-                messages.append(isMorning ? "What's your intention for today?" : "How did today go?")
+                messages.append(isMorning ? String(localized: "What's your intention for today?") : String(localized: "How did today go?"))
             } else {
-                messages.append("What do you want to focus on?")
+                messages.append(String(localized: "What do you want to focus on?"))
             }
         }
         
         if types.contains(.reminderOfIntention) {
-            messages.append("Remember your intention for today")
+            messages.append(String(localized: "Remember your intention for today"))
         }
         
         if types.contains(.encouragement) {
             let encouragements = [
-                "You've got this!",
-                "Keep going!",
-                "You're doing great!",
-                "Stay focused on what matters"
+                String(localized: "You've got this!"),
+                String(localized: "Keep going!"),
+                String(localized: "You're doing great!"),
+                String(localized: "Stay focused on what matters")
             ]
-            messages.append(encouragements.randomElement() ?? "Keep it up!")
+            messages.append(encouragements.randomElement() ?? String(localized: "Keep it up!"))
         }
         
         return messages.joined(separator: " • ")
@@ -378,108 +436,49 @@ class NotificationManager {
         Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: Date()) ?? Date()
     }
     
-    /// Schedule daily notification
-    func scheduleDailyNotification(time: Date) async {
-        let calendar = Calendar.current
-        let components = calendar.dateComponents([.hour, .minute], from: time)
-        
-        let content = UNMutableNotificationContent()
-        content.title = "Set Your Daily Intention"
-        content.body = "What's your intention for today?"
-        content.sound = .default
-        content.categoryIdentifier = "DAILY_INTENTION"
-        
-        var dateComponents = DateComponents()
-        dateComponents.hour = components.hour
-        dateComponents.minute = components.minute
-        
-        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
-        let request = UNNotificationRequest(identifier: "daily-intention-reminder", content: content, trigger: trigger)
-        
-        do {
-            try await UNUserNotificationCenter.current().add(request)
-        } catch {
-            print("Error scheduling daily notification: \(error)")
-        }
+    private func scheduleDailyNotification(time: Date, settings: NotificationSettings) async {
+        let components = Calendar.current.dateComponents([.hour, .minute], from: time)
+        await scheduleNotification(
+            identifier: "daily-intention-reminder",
+            title: String(localized: "Set Your Daily Intention"),
+            body: String(localized: "What's your intention for today?"),
+            dateComponents: components,
+            settings: settings,
+            category: "DAILY_INTENTION"
+        )
     }
-    
-    /// Schedule weekly notification
-    func scheduleWeeklyNotification(day: Int, time: Date) async {
-        let calendar = Calendar.current
-        let components = calendar.dateComponents([.hour, .minute], from: time)
-        
-        let content = UNMutableNotificationContent()
-        content.title = "Set Your Weekly Intention"
-        content.body = "What's your intention for this week?"
-        content.sound = .default
-        content.categoryIdentifier = "WEEKLY_INTENTION"
-        
-        var dateComponents = DateComponents()
-        dateComponents.weekday = day + 1 // UNCalendarNotificationTrigger uses 1-7 (Sunday=1)
-        dateComponents.hour = components.hour
-        dateComponents.minute = components.minute
-        
-        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
-        let request = UNNotificationRequest(identifier: "weekly-intention-reminder", content: content, trigger: trigger)
-        
-        do {
-            try await UNUserNotificationCenter.current().add(request)
-        } catch {
-            print("Error scheduling weekly notification: \(error)")
-        }
+
+    private func scheduleWeeklyNotification(day: Int, time: Date, settings: NotificationSettings) async {
+        var components = Calendar.current.dateComponents([.hour, .minute], from: time)
+        components.weekday = day + 1
+        await scheduleNotification(
+            identifier: "weekly-intention-reminder",
+            title: String(localized: "Set Your Weekly Intention"),
+            body: String(localized: "What's your intention for this week?"),
+            dateComponents: components,
+            settings: settings,
+            category: "WEEKLY_INTENTION"
+        )
     }
-    
-    /// Schedule monthly notification
-    func scheduleMonthlyNotification(day: Int, time: Date) async {
-        let calendar = Calendar.current
-        let components = calendar.dateComponents([.hour, .minute], from: time)
-        
-        let content = UNMutableNotificationContent()
-        content.title = "Set Your Monthly Intention"
-        content.body = "What's your intention for this month?"
-        content.sound = .default
-        content.categoryIdentifier = "MONTHLY_INTENTION"
-        
-        var dateComponents = DateComponents()
-        dateComponents.day = min(day, 28) // Use 28 to avoid issues with months that don't have 29-31 days
-        dateComponents.hour = components.hour
-        dateComponents.minute = components.minute
-        
-        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
-        let request = UNNotificationRequest(identifier: "monthly-intention-reminder", content: content, trigger: trigger)
-        
-        do {
-            try await UNUserNotificationCenter.current().add(request)
-        } catch {
-            print("Error scheduling monthly notification: \(error)")
-        }
+
+    private func scheduleMonthlyNotification(day: Int, time: Date, settings: NotificationSettings) async {
+        var components = Calendar.current.dateComponents([.hour, .minute], from: time)
+        components.day = min(day, 28)
+        await scheduleNotification(
+            identifier: "monthly-intention-reminder",
+            title: String(localized: "Set Your Monthly Intention"),
+            body: String(localized: "What's your intention for this month?"),
+            dateComponents: components,
+            settings: settings,
+            category: "MONTHLY_INTENTION"
+        )
     }
-    
-    /// Cancel all notifications
-    func cancelAllNotifications() async {
-        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
-    }
-    
-    /// Cancel daily notifications
-    func cancelDailyNotifications() async {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["daily-intention-reminder"])
-    }
-    
-    /// Cancel weekly notifications
-    func cancelWeeklyNotifications() async {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["weekly-intention-reminder"])
-    }
-    
-    /// Cancel monthly notifications
-    func cancelMonthlyNotifications() async {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["monthly-intention-reminder"])
-    }
-    
+
     /// Send a test notification
     func sendTestNotification() async {
         let content = UNMutableNotificationContent()
-        content.title = "Test Notification"
-        content.body = "This is a test notification from Attunetion."
+        content.title = String(localized: "Test Notification")
+        content.body = String(localized: "This is a test notification from Attunetion.")
         content.sound = .default
         
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
@@ -497,14 +496,14 @@ class NotificationManager {
         // Daily intention category
         let dailySetAction = UNTextInputNotificationAction(
             identifier: "SET_INTENTION_ACTION",
-            title: "Set Intention",
+            title: String(localized: "Set Intention"),
             options: [],
-            textInputButtonTitle: "Set",
-            textInputPlaceholder: "Enter your intention..."
+            textInputButtonTitle: String(localized: "Set"),
+            textInputPlaceholder: String(localized: "Enter your intention...")
         )
         let dailySkipAction = UNNotificationAction(
             identifier: "SKIP_ACTION",
-            title: "Skip",
+            title: String(localized: "Skip"),
             options: []
         )
         let dailyCategory = UNNotificationCategory(
@@ -517,14 +516,14 @@ class NotificationManager {
         // Weekly intention category
         let weeklySetAction = UNTextInputNotificationAction(
             identifier: "SET_INTENTION_ACTION",
-            title: "Set Intention",
+            title: String(localized: "Set Intention"),
             options: [],
-            textInputButtonTitle: "Set",
-            textInputPlaceholder: "Enter your intention..."
+            textInputButtonTitle: String(localized: "Set"),
+            textInputPlaceholder: String(localized: "Enter your intention...")
         )
         let weeklySkipAction = UNNotificationAction(
             identifier: "SKIP_ACTION",
-            title: "Skip",
+            title: String(localized: "Skip"),
             options: []
         )
         let weeklyCategory = UNNotificationCategory(
@@ -537,14 +536,14 @@ class NotificationManager {
         // Monthly intention category
         let monthlySetAction = UNTextInputNotificationAction(
             identifier: "SET_INTENTION_ACTION",
-            title: "Set Intention",
+            title: String(localized: "Set Intention"),
             options: [],
-            textInputButtonTitle: "Set",
-            textInputPlaceholder: "Enter your intention..."
+            textInputButtonTitle: String(localized: "Set"),
+            textInputPlaceholder: String(localized: "Enter your intention...")
         )
         let monthlySkipAction = UNNotificationAction(
             identifier: "SKIP_ACTION",
-            title: "Skip",
+            title: String(localized: "Skip"),
             options: []
         )
         let monthlyCategory = UNNotificationCategory(

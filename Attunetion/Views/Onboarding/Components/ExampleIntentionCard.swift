@@ -15,6 +15,13 @@ struct ExampleIntention {
     let text: String
     let scope: IntentionScope
     let category: String
+
+    init(text: LocalizedStringResource, scope: IntentionScope, category: LocalizedStringResource) {
+        self.text = String(localized: text)
+        self.scope = scope
+        self.category = String(localized: category)
+    }
+
 }
 
 extension ExampleIntention {

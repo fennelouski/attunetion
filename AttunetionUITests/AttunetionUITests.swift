@@ -9,6 +9,14 @@ import XCTest
 
 final class AttunetionUITests: XCTestCase {
 
+    @MainActor
+    private func isolatedApp(populateLibrary: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["ATTUNETION_TEST_STORE"] = UUID().uuidString
+        if populateLibrary { app.launchEnvironment["ATTUNETION_TEST_LIBRARY"] = "1" }
+        return app
+    }
+
     override func setUpWithError() throws {
         // Put setup code here. This method is called before the invocation of each test method in the class.
 
@@ -24,7 +32,7 @@ final class AttunetionUITests: XCTestCase {
 
     @MainActor
     func testOnboardingAndRelaunch() throws {
-        let app = XCUIApplication()
+        let app = isolatedApp()
         app.launch()
         #if os(watchOS)
         let sample = "Practice gratitude daily"
@@ -64,7 +72,7 @@ final class AttunetionUITests: XCTestCase {
     #if os(iOS) || os(visionOS)
     @MainActor
     func testGuideFocusCarriesThroughWeekAndDay() throws {
-        let app = XCUIApplication()
+        let app = isolatedApp()
         app.launch()
         if app.buttons["Skip"].firstMatch.waitForExistence(timeout: 2) {
             app.buttons["Skip"].firstMatch.tap()
@@ -94,7 +102,7 @@ final class AttunetionUITests: XCTestCase {
 
     @MainActor
     func testManualCreationPersists() throws {
-        let app = XCUIApplication()
+        let app = isolatedApp()
         app.launch()
         if app.buttons["Skip"].firstMatch.waitForExistence(timeout: 3) {
             app.buttons["Skip"].firstMatch.tap()
@@ -119,6 +127,52 @@ final class AttunetionUITests: XCTestCase {
         image.lifetime = .keepAlways
         add(image)
     }
+
+    @MainActor
+    func testSearchKeepsFocusWithOneOrNoMatches() throws {
+        let app = isolatedApp(populateLibrary: true)
+        app.launch()
+        let search = app.buttons["Search Intentions"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15), app.debugDescription)
+        search.tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), app.debugDescription)
+        field.tap()
+        field.typeText("curious")
+        XCTAssertTrue(app.staticTexts["Stay curious"].exists)
+        XCTAssertFalse(app.staticTexts["Practice mindful listening"].exists)
+        field.typeText("zzz")
+        XCTAssertEqual(field.value as? String, "curiouszzz")
+        XCTAssertFalse(app.staticTexts["Stay curious"].exists)
+        XCTAssertTrue(search.exists)
+    }
+
+    #if os(iOS)
+    @MainActor
+    func testDraftSurvivesRotation() throws {
+        let device = XCUIDevice.shared
+        device.orientation = .portrait
+        defer { device.orientation = .portrait }
+        let app = isolatedApp(populateLibrary: true)
+        app.launch()
+
+        let create = app.buttons["new-intention"].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: 15), app.debugDescription)
+        create.tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 8), app.debugDescription)
+        editor.tap()
+        editor.typeText("Keep a draft while rotating")
+        let save = app.buttons["Save"].firstMatch
+
+        for orientation: UIDeviceOrientation in [.landscapeLeft, .landscapeRight, .portrait] {
+            device.orientation = orientation
+            XCTAssertTrue(editor.waitForExistence(timeout: 8), app.debugDescription)
+            XCTAssertEqual(editor.value as? String, "Keep a draft while rotating")
+            XCTAssertTrue(save.exists && save.isEnabled, app.debugDescription)
+        }
+    }
+    #endif
     #endif
 
     @MainActor

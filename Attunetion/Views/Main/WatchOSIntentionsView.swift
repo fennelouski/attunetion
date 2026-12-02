@@ -134,7 +134,7 @@ struct IntentionCardView: View {
     }
     
     private var scopeDisplayName: String {
-        scope.rawValue.capitalized
+        scope.displayName
     }
     
     private var scopeColor: Color {

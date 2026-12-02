@@ -430,7 +430,7 @@ struct SettingsView: View {
                                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
 
                             if !notificationSettings.enabledTypes.isEmpty {
-                                Text("\(notificationSettings.enabledTypes.count) type\(notificationSettings.enabledTypes.count == 1 ? "" : "s")")
+                                Text("\(notificationSettings.enabledTypes.count) reminder types")
                                     .font(.caption2)
                                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                                     .opacity(0.7)
@@ -685,13 +685,13 @@ struct SettingsView: View {
     private var notificationStatusText: String {
         switch notificationAuthorizationStatus {
         case .authorized:
-            return "You'll receive reminders based on your settings"
+            return String(localized: "You'll receive reminders based on your settings")
         case .denied:
-            return "Notifications are disabled in Settings"
+            return String(localized: "Notifications are disabled in Settings")
         case .notDetermined:
-            return "Enable notifications to get reminders"
+            return String(localized: "Enable notifications to get reminders")
         default:
-            return "Notification status unknown"
+            return String(localized: "Notification status unknown")
         }
     }
     
@@ -705,7 +705,9 @@ struct SettingsView: View {
         isRequestingPermission = true
         defer { isRequestingPermission = false }
         
-        let granted = await NotificationManager.shared.requestAuthorization()
+        let settings = UserPreferencesRepository(modelContext: modelContext).getPreferences()?.notificationSettings
+            ?? NotificationSettings()
+        let granted = await NotificationManager.shared.requestAuthorization(scheduling: settings)
         
         if !granted {
             showPermissionAlert = true
@@ -777,9 +779,10 @@ struct SettingsView: View {
                 standard: .standard,
                 widgets: UserDefaults(suiteName: "group.com.nathanfennel.Attunetion")
             )
-            let notifications = UNUserNotificationCenter.current()
-            notifications.removeAllPendingNotificationRequests()
-            notifications.removeAllDeliveredNotifications()
+            Task {
+                await NotificationManager.shared.cancelAllNotifications()
+                UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+            }
             #if os(iOS)
             WidgetCenter.shared.reloadAllTimelines()
             #endif
@@ -799,22 +802,22 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .appearance: return "Appearance"
-        case .intentions: return "Intentions"
-        case .reminders: return "Reminders"
-        case .suggestions: return "Suggestions"
-        case .aboutHelp: return "About & Help"
-        case .localData: return "Local data"
+        case .appearance: return String(localized: "Appearance")
+        case .intentions: return String(localized: "Intentions")
+        case .reminders: return String(localized: "Reminders")
+        case .suggestions: return String(localized: "Suggestions")
+        case .aboutHelp: return String(localized: "About & Help")
+        case .localData: return String(localized: "Local data")
         }
     }
     var subtitle: String {
         switch self {
-        case .appearance: return "Themes, fonts & widgets"
-        case .intentions: return "Frequency & list style"
-        case .reminders: return "Schedule & permissions"
-        case .suggestions: return "Personalized intentions"
-        case .aboutHelp: return "Guides & legal"
-        case .localData: return "Data on this device"
+        case .appearance: return String(localized: "Themes, fonts & widgets")
+        case .intentions: return String(localized: "Frequency & list style")
+        case .reminders: return String(localized: "Schedule & permissions")
+        case .suggestions: return String(localized: "Personalized intentions")
+        case .aboutHelp: return String(localized: "Guides & legal")
+        case .localData: return String(localized: "Data on this device")
         }
     }
     var symbol: String {

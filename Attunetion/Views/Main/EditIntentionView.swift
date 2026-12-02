@@ -77,7 +77,7 @@ struct EditIntentionView: View {
                     // Scope selector
                     Picker("Scope", selection: $selectedScope) {
                         ForEach(IntentionScope.allCases, id: \.self) { scope in
-                            Text(scope.rawValue.capitalized).tag(scope)
+                            Text(scope.displayName).tag(scope)
                         }
                     }
                     
@@ -228,7 +228,7 @@ struct EditIntentionView: View {
                     #endif
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button("Save", systemImage: "checkmark") {
                         #if os(iOS)
                         HapticFeedback.medium()
                         #endif
@@ -302,14 +302,6 @@ struct EditIntentionView: View {
         // Validation
         guard trimmedText.count >= 3 else {
             validationMessage = "Intention must be at least 3 characters long."
-            showingValidationAlert = true
-            return
-        }
-        
-        // Check for duplicate (only if date or scope changed)
-        if (selectedDate != intention.date || selectedScope != intention.scope) &&
-           viewModel.intentionExists(for: selectedDate, scope: selectedScope) {
-            validationMessage = "An intention already exists for this \(selectedScope.rawValue)."
             showingValidationAlert = true
             return
         }
