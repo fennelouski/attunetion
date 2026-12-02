@@ -2,6 +2,12 @@
 
 Track remaining work in the [shared project task list](../TASKS.md).
 
+**December 2, 2026 · iOS 1.0.1 (15) · Waiting for Review.** Apple accepted the iOS resubmission at 12:38 CET, and App Store Connect showed build 15 as the only submitted item. The version uses manual release. Source revision `afe98ca` is recorded locally, and the signed archive is in `~/Documents/Attunetion Release/1.0.1-15/iOS/`. [App Review submission](https://appstoreconnect.apple.com/apps/6757886472/distribution/reviewsubmissions/details/c5f49241-6a36-4c95-9260-1c410e39a7bc).
+
+The native app and widget include 14 languages. App Store Connect has 13 listing localizations, and Filipino media is available locally because Apple does not offer a Filipino listing locale. The validated local media set in `appstore-marketing-runs/2026-12-02-112522-fpxk1sim/localized-media/` contains 140 screenshots or captioned variants and 42 marketing images. It covers a 6.9-inch iPhone, a 13-inch iPad, and both iPhone Duo displays in each app language. Localized iPad screenshots were verified across the whole listing. Selected iPhone and Duo placements were uploaded, including the corrected English Duo inner screenshot.
+
+Seven repository check suites and the five iPhone and four iPhone Duo UI tests passed. A separate French detail test confirmed that the created date, theme, and font labels were localized in build 15. [Duo verification](IPHONE_DUO.md).
+
 **December 2, 2026 · iOS 1.0.1 (14).** Xcode 27.1 archived and exported the iOS build with its widget and Watch companion. Apple acknowledged the upload at 11:53 CET, and TestFlight showed build 14 processing. The signed export SHA-256 is `f809c3355d46353a028e0529c9375a08f3d2029cb3751ea034dfeea5a7abb532`. The app and widget bundles each contain 14 localizations. [Duo layout and verification matrix](IPHONE_DUO.md).
 
 Apple’s December 2 reply asked for the latest iOS build so review could resume. The existing App Store Connect draft showed build 11 selected and English (U.S.) as its only listing localization at preflight.
@@ -24,7 +30,7 @@ The native commit is afdb3ed0b2048ca65cf2d3e6e93bf98436af7e1e. It updates the en
 
 Build 12 (1.0.1) uploaded successfully for iOS with its Watch companion, macOS and visionOS. The App Store drafts still use build 11. Commit cc112c142b63b1c3396ed169b2f8a21c7b7d1a53 adds focus packs on the monthly writing step, editable weekly and daily drafts, earlier access to consent-based personalized ideas, and an optional seasonal idea picker. The guide UI test passed on iPhone and 13-inch iPad, including the relationship pack across all three writing steps and selecting a seasonal intention. All three platform builds processed. Testing notes were saved for each. iOS build 12 lists Daily Intentions Testers as an internal group. The new external group Attunetion Beta has zero builds and zero testers pending external review contact information and the tester’s invitation address.
 
-## Before review
+## November 22 review checklist
 
 1. **Previous rejection.** Apple cited 4.3 and 4.2.6. Apple instructed the publisher to reply instead of resubmitting when disputing the finding. The [nine answers](APP_REVIEW_RESPONSE.md) were posted and verified in App Store Connect. Await the reviewer’s response.
 2. **iCloud.** Xcode signed all participating apps for the shared container. CloudKit Console showed only Users in production. Initialized the five SwiftData types in development and previewed the additive deployment. Production schema approval and a successful create, edit and delete across two signed-in TestFlight devices remain outstanding. A signed development probe completed a private CloudKit round trip using two separate SQLite stores on the same Mac. The reader imported a synthetic intention and edited it. The writer imported that edit and deleted it. The reader confirmed the deletion on a subsequent launch. Continuous concurrent probes timed out and the first deletion check needed a later relaunch. Prompt delivery while both apps stay open, physical cross-platform behavior and production remain unverified.
