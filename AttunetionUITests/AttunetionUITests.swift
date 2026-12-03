@@ -25,6 +25,9 @@ final class AttunetionUITests: XCTestCase {
     @MainActor
     func testOnboardingAndRelaunch() throws {
         let app = XCUIApplication()
+        #if os(visionOS)
+        app.launchEnvironment["ATTUNETION_TEST_STORE"] = UUID().uuidString
+        #endif
         app.launch()
         #if os(watchOS)
         let sample = "Practice gratitude daily"
@@ -37,6 +40,13 @@ final class AttunetionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[sample].waitForExistence(timeout: 15), app.debugDescription)
         #elseif os(macOS)
         XCTAssertTrue(app.buttons["New Intention"].waitForExistence(timeout: 15))
+        #elseif os(visionOS)
+        XCTAssertTrue(app.staticTexts["A moment of stillness"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.buttons["stillwater-new"].exists)
+        XCTAssertTrue(app.buttons["stillwater-enter"].isEnabled)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["stillwater-enter"].waitForExistence(timeout: 15), app.debugDescription)
         #else
         func advance(_ label: String) {
             let button = app.buttons[label].firstMatch
@@ -118,6 +128,38 @@ final class AttunetionUITests: XCTestCase {
         image.name = "Saved intention"
         image.lifetime = .keepAlways
         add(image)
+    }
+    #endif
+
+    #if os(visionOS)
+    @MainActor
+    func testSearchKeepsFocusWithOneOrNoMatches() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["ATTUNETION_TEST_STORE"] = UUID().uuidString
+        app.launchEnvironment["ATTUNETION_TEST_LIBRARY"] = "1"
+        app.launch()
+        let library = app.buttons["stillwater-library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 15), app.debugDescription)
+        library.tap()
+
+        let search = app.buttons["Search Intentions"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 15), app.debugDescription)
+        search.tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), app.debugDescription)
+        field.tap()
+        field.typeText("curious")
+        XCTAssertEqual(field.value as? String, "curious")
+        XCTAssertTrue(app.staticTexts["Stay curious"].waitForExistence(timeout: 5), app.debugDescription)
+        let filteredOut = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"),
+            object: app.staticTexts["Practice mindful listening"]
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [filteredOut], timeout: 5), .completed, app.debugDescription)
+        field.typeText("zzz")
+        XCTAssertEqual(field.value as? String, "curiouszzz")
+        XCTAssertFalse(app.staticTexts["Stay curious"].exists)
+        XCTAssertTrue(search.exists)
     }
     #endif
 

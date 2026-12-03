@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-03",
+  "workspaceBase": "ae1558842cd581a16a42d49dea1de9b51610c811",
+  "featureFileCount": 32,
+  "featureSHA256": "3b02451616be5c46d229032e85af18df8b6d4a23570481f8da59871632245b9c",
+  "app": {
+    "id": "com.nathanfennel.Attunetion",
+    "version": "1.0.1",
+    "build": "15"
+  },
+  "unsignedDeviceBuild": {
+    "destination": "generic/platform=visionOS",
+    "configuration": "Release",
+    "xcodeBuild": "27B52",
+    "sdk": "xros27.2",
+    "sdkBuild": "24N120",
+    "minimumOS": "1.0",
+    "executableSHA256": "5bfcd9883354b299bc4b1b185ad255eabcb95d0d8d0b12a7cc74873c08acdf38",
+    "result": "BUILD SUCCEEDED"
+  },
+  "reusedSimulatorApp": {
+    "xcodeBuild": "27A9275",
+    "debugDylibSHA256": "5f3aa361fbe0f4120a0d36777f82d7d5207ae044d5b511573999929924a0667f"
+  },
+  "simulatorTestRuns": [
+    {
+      "test": "StillwaterUITests/testReflectionUsesChosenIntentionAndCanReturnAtAnyTime()",
+      "device": "Apple Vision Pro",
+      "platform": "visionOS Simulator",
+      "osVersion": "26.4",
+      "osBuild": "23O243",
+      "completedUTC": "2026-12-03T07:49:49+00:00",
+      "testDurationSeconds": 43.965,
+      "passedTests": 1,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "runtimeWarnings": [],
+      "resultBundle": "Interactivity.xcresult"
+    },
+    {
+      "test": "StillwaterUITests/testFrenchEmptyHomeAndGarden()",
+      "device": "Apple Vision Pro",
+      "platform": "visionOS Simulator",
+      "osVersion": "26.4",
+      "osBuild": "23O243",
+      "completedUTC": "2026-12-03T07:52:07+00:00",
+      "testDurationSeconds": 73.223,
+      "passedTests": 1,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "runtimeWarnings": [],
+      "resultBundle": "FrenchMinute.xcresult"
+    }
+  ],
+  "localEvidenceDirectory": "~/Library/Developer/Xcode/DerivedData/Attunetion-Stillwater-DeviceReadiness/Logs/Stillwater-2026-12-03",
+  "headsetWearerChecks": "pending",
+  "uploadOrSubmissionPerformed": false
+}

@@ -29,6 +29,13 @@ class WidgetDataService {
     
     private init() {}
 
+    #if os(visionOS)
+    func stillwaterSnapshot() -> StillwaterWidgetSnapshot? {
+        guard let data = UserDefaults(suiteName: appGroupIdentifier)?.data(forKey: StillwaterWidgetSnapshot.key) else { return nil }
+        return try? JSONDecoder().decode(StillwaterWidgetSnapshot.self, from: data)
+    }
+    #endif
+
     func widgetRecords() -> [IntentionWidgetRecord]? {
         guard let defaults = UserDefaults(suiteName: appGroupIdentifier),
               let data = defaults.data(forKey: recordsKey) else { return nil }
