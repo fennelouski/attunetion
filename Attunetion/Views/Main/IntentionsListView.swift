@@ -194,10 +194,28 @@ struct IntentionsListView: View {
     private var createButtonShadowY: CGFloat { 2 }
     #endif
     
-    /// Check if search button should be shown (requires at least 3 intentions)
-    private var shouldShowSearchButton: Bool {
-        guard let viewModel = viewModel else { return false }
-        return viewModel.intentions.count >= 3
+    private var searchLibraryCount: Int {
+        #if os(visionOS)
+        // A search must keep its field when the visible results narrow to one or zero.
+        storedIntentions.count
+        #else
+        viewModel?.intentions.count ?? 0
+        #endif
+    }
+
+    private var emptySearchQuery: String? {
+        #if os(visionOS)
+        if !storedIntentions.isEmpty, viewModel.filteredIntentions.isEmpty { return viewModel.searchQuery }
+        #endif
+        return nil
+    }
+
+    private var visibleCurrentIntention: Intention? {
+        let current = viewModel.currentIntention
+        #if os(visionOS)
+        guard let current, viewModel.filteredIntentions.contains(where: { $0.id == current.id }) else { return nil }
+        #endif
+        return current
     }
     
     var body: some View {
@@ -241,7 +259,9 @@ struct IntentionsListView: View {
                             }
                             
                             // Content
-                            if viewModel.filteredIntentions.isEmpty && viewModel.currentIntention == nil {
+                            if let query = emptySearchQuery {
+                                ContentUnavailableView.search(text: query)
+                            } else if viewModel.filteredIntentions.isEmpty && viewModel.currentIntention == nil {
                                 // Empty state
                                 VStack(spacing: emptyStateVStackSpacing) {
                                     AnimatedSparklesIcon(
@@ -338,7 +358,7 @@ struct IntentionsListView: View {
                                 FadedScrollView(themeManager: themeManager) {
                                     VStack(spacing: vStackSpacing) {
                                         // Current intention card
-                                        if let current = viewModel.currentIntention {
+                                        if let current = visibleCurrentIntention {
                                             NavigationLink(value: current.id) {
                                                 CurrentIntentionCard(
                                                     intention: current,
@@ -477,7 +497,7 @@ struct IntentionsListView: View {
                         }
                     }
                     .toolbar {
-                        if shouldShowSearchButton {
+                        if searchLibraryCount >= 3 {
                             #if os(iOS)
                             ToolbarItem(placement: .navigationBarLeading) {
                                 Button(action: {
@@ -559,7 +579,7 @@ struct IntentionsListView: View {
                             viewModel?.loadIntentions()
                         }
                     }
-                    .onChange(of: viewModel.intentions.count) { oldCount, newCount in
+                    .onChange(of: searchLibraryCount) { _, newCount in
                         // Hide search bar if intentions drop below 3
                         if newCount < 3 && isSearchBarVisible {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {

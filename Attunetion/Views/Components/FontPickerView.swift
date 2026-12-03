@@ -13,14 +13,19 @@ import AppKit
 struct FontOption: Identifiable {
     let id: String
     let name: String
-    let font: Font
+    let design: Font.Design
+    var font: Font { .system(.body, design: design) }
     
-    static let system = FontOption(id: "system", name: "System (SF Pro)", font: .system(.body, design: .default))
-    static let serif = FontOption(id: "serif", name: "Serif (New York)", font: .system(.body, design: .serif))
-    static let rounded = FontOption(id: "rounded", name: "Rounded (SF Rounded)", font: .system(.body, design: .rounded))
-    static let monospace = FontOption(id: "monospace", name: "Monospace (SF Mono)", font: .system(.body, design: .monospaced))
+    static let system = FontOption(id: "system", name: "System (SF Pro)", design: .default)
+    static let serif = FontOption(id: "serif", name: "Serif (New York)", design: .serif)
+    static let rounded = FontOption(id: "rounded", name: "Rounded (SF Rounded)", design: .rounded)
+    static let monospace = FontOption(id: "monospace", name: "Monospace (SF Mono)", design: .monospaced)
     
     static let all: [FontOption] = [system, serif, rounded, monospace]
+
+    static func option(for id: String?) -> FontOption? {
+        all.first { $0.id == id }
+    }
 }
 
 struct FontPickerView: View {
@@ -34,8 +39,7 @@ struct FontPickerView: View {
     }
     
     private var selectedFontOption: FontOption? {
-        guard let selectedFont = selectedFont else { return nil }
-        return FontOption.all.first { $0.id == selectedFont }
+        FontOption.option(for: selectedFont)
     }
     
     var body: some View {

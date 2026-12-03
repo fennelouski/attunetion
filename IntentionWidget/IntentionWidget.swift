@@ -13,37 +13,27 @@ struct IntentionWidget: Widget {
     let kind: String = "IntentionWidget"
     
     var body: some WidgetConfiguration {
-        var families: [WidgetFamily] = [
-            .systemSmall,
-            .systemMedium,
-            .systemLarge
-        ]
-        
-        #if os(iOS) || os(watchOS)
-        // Accessory widgets are only available on iOS and watchOS
-        families.append(contentsOf: [
-            .accessoryRectangular,
-            .accessoryCircular,
-            .accessoryInline
-        ])
-        #endif
-        
         #if os(visionOS)
-        // visionOS 2.0+ supports spatial widgets that can be pinned in virtual space
-        if #available(visionOS 2.0, *) {
-            // Add spatial widget families for visionOS
-            // These allow users to pin "posters" in their virtual environment
-            families.append(.systemExtraLarge)
-            families.append(.systemExtraLargeRectangular)
+        StaticConfiguration(kind: kind, provider: IntentionWidgetProvider()) { entry in
+            SpatialPosterWidgetView(entry: entry)
         }
+        .configurationDisplayName("Intention Reminder")
+        .description("Keep your chosen intention in view on a wall or table.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLargePortrait])
+        .supportedMountingStyles([.recessed, .elevated])
+        .widgetTexture(.paper)
+        #else
+        var families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+        #if os(iOS) || os(watchOS)
+        families.append(contentsOf: [.accessoryRectangular, .accessoryCircular, .accessoryInline])
         #endif
-        
         return StaticConfiguration(kind: kind, provider: IntentionWidgetProvider()) { entry in
             IntentionWidgetView(entry: entry)
         }
         .configurationDisplayName("Daily Intention")
         .description("Keep your day, week, month, season or year intention in view.")
         .supportedFamilies(families)
+        #endif
     }
 }
 
@@ -71,23 +61,10 @@ struct IntentionWidget: Widget {
 }
 
 #if os(visionOS)
-@available(visionOS 2.0, *)
-#Preview(as: .systemExtraLarge) {
+#Preview(as: .systemExtraLargePortrait) {
     IntentionWidget()
 } timeline: {
     IntentionWidgetEntry.mock()
-    IntentionWidgetEntry.mockWeek()
-    IntentionWidgetEntry.mockMonth()
-    IntentionWidgetEntry.empty()
-}
-
-@available(visionOS 2.0, *)
-#Preview(as: .systemExtraLargeRectangular) {
-    IntentionWidget()
-} timeline: {
-    IntentionWidgetEntry.mock()
-    IntentionWidgetEntry.mockWeek()
-    IntentionWidgetEntry.mockMonth()
     IntentionWidgetEntry.empty()
 }
 #endif

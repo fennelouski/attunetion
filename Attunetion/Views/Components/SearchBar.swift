@@ -14,9 +14,9 @@ struct SearchBar: View {
     @Environment(\.colorScheme) var colorScheme
     @Binding var text: String
     @ObservedObject var themeManager: AppThemeManager
-    var placeholder: String = "Search intentions..."
+    let placeholder: String
     
-    init(text: Binding<String>, themeManager: AppThemeManager, placeholder: String = "Search intentions...") {
+    init(text: Binding<String>, themeManager: AppThemeManager, placeholder: String = String(localized: "Search intentions...")) {
         self._text = text
         self.themeManager = themeManager
         self.placeholder = placeholder

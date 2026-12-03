@@ -1,143 +1,100 @@
-//
-//  SpatialPosterWidgetView.swift
-//  IntentionWidget
-//
-//  Created by Nathan Fennel on 12/2/25.
-//
-
+#if os(visionOS)
 import SwiftUI
 import WidgetKit
 
-/// Spatial poster widget view optimized for visionOS virtual space
-/// Designed to be pinned/anchored in the user's virtual environment
+/// A paper reminder for the wall or desk. At a distance, the intention takes the whole face.
 struct SpatialPosterWidgetView: View {
-    var entry: IntentionWidgetProvider.Entry
-    
+    let entry: IntentionWidgetEntry
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.levelOfDetail) private var detail
+    @Environment(\.widgetRenderingMode) private var rendering
+
+    private var spacious: Bool { family == .systemExtraLargePortrait || family == .systemLarge }
+    private let ink = Color(red: 0.10, green: 0.20, blue: 0.18)
+    private let moss = Color(red: 0.28, green: 0.37, blue: 0.28)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            // Scope badge at top
-            if let intention = entry.intention {
-                HStack {
-                    scopeBadge(for: intention.scope)
-                    Spacer()
-                }
-                
-                Spacer()
-                
-                // Intention text (large, bold, readable from distance)
-                Text(intention.text)
-                    .font(.system(size: 48, weight: .bold, design: .rounded))
-                    .foregroundColor(entry.theme.map { WidgetTheme.color(from: $0.textColor) } ?? .white)
-                    .lineLimit(nil)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .minimumScaleFactor(0.7)
-                
-                Spacer()
-                
-                // Quote (if available) - displayed prominently
-                if let quote = intention.quote, !quote.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("\"\(quote)\"")
-                            .font(.system(size: 24, weight: .regular, design: .serif))
-                            .italic()
-                            .foregroundColor(entry.theme?.accentColor.map { WidgetTheme.color(from: $0) } ?? .white.opacity(0.9))
+        VStack(alignment: .leading, spacing: spacious ? 14 : 6) {
+            if let focus = entry.intention {
+                if detail != .simplified, let scope = IntentionScope(rawValue: focus.scope) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "leaf")
+                            .accessibilityHidden(true)
+                        Text(verbatim: scope.displayName)
                     }
-                    .padding(.vertical, 12)
+                    .font(spacious ? .headline : .caption.weight(.semibold))
+                    .foregroundStyle(rendering == .fullColor ? moss : .primary)
+                    .widgetAccentable()
                 }
-                
-                Spacer()
-                
-                // Date range at bottom
-                HStack(spacing: 8) {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 20))
-                    Text(formatDate(for: intention))
-                        .font(.system(size: 20, weight: .medium))
+                Spacer(minLength: 0)
+                Text(verbatim: focus.text)
+                    .font(.system(size: typeSize, weight: .medium, design: .serif))
+                    .minimumScaleFactor(0.76)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 0)
+                if detail != .simplified, family != .systemSmall, let scope = IntentionScope(rawValue: focus.scope) {
+                    Text(verbatim: scope == .day
+                         ? focus.scopeDate.formatted(date: .abbreviated, time: .omitted)
+                         : scope.dateRangeLabel(for: focus.scopeDate))
+                        .font(spacious ? .subheadline : .caption)
                 }
-                .foregroundColor(entry.theme?.accentColor.map { WidgetTheme.color(from: $0) } ?? .white.opacity(0.8))
             } else {
-                // Empty state
-                VStack(spacing: 16) {
-                    Image(systemName: "target")
-                        .font(.system(size: 64))
-                        .foregroundColor(.secondary)
-                    Text(String(localized: "No intention set"))
-                        .font(.system(size: 32, weight: .semibold))
-                        .foregroundColor(.secondary)
-                    Text(String(localized: "Tap to create one"))
-                        .font(.system(size: 20))
-                        .foregroundColor(.secondary)
+                Spacer(minLength: 0)
+                Image(systemName: "leaf")
+                    .font(spacious ? .title : .headline)
+                    .widgetAccentable()
+                    .accessibilityHidden(true)
+                Text("No intention set")
+                    .font(.system(size: typeSize, weight: .medium, design: .serif))
+                if detail != .simplified {
+                    Text("Choose or create an intention")
+                        .font(spacious ? .body : .caption)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Spacer(minLength: 0)
             }
         }
-        .padding(32)
-        .widgetURL(entry.intention.flatMap { URL(string: "dailyintentions://intention/\($0.id.uuidString)") })
+        .padding(spacious ? 14 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .foregroundStyle(rendering == .fullColor ? ink : .primary)
+        .accessibilityElement(children: .combine)
+        .widgetURL(URL(string: "dailyintentions://reminder"))
         .containerBackground(for: .widget) {
-            // Background with subtle depth effect
-            if let theme = entry.theme {
-                WidgetTheme.color(from: theme.backgroundColor)
-            } else {
-                Color.blue
+            ZStack(alignment: .bottom) {
+                Color(red: 0.93, green: 0.92, blue: 0.85)
+                if spacious, detail != .simplified {
+                    PaperShore()
+                        .stroke(moss.opacity(0.19), lineWidth: 0.8)
+                        .frame(height: family == .systemExtraLargePortrait ? 72 : 39)
+                }
             }
         }
     }
-    
-    @ViewBuilder
-    private func scopeBadge(for scope: String) -> some View {
-        let (label, icon) = scopeInfo(for: scope)
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 20))
-            Text(label)
-                .font(.system(size: 20, weight: .bold))
+
+    private var typeSize: CGFloat {
+        let near: CGFloat
+        switch family {
+        case .systemExtraLargePortrait: near = 41
+        case .systemLarge: near = 31
+        case .systemMedium: near = 23
+        default: near = 19
         }
-        .foregroundColor(entry.theme?.accentColor.map { WidgetTheme.color(from: $0) } ?? .white)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(
-            Capsule()
-                .fill(entry.theme?.accentColor.map { WidgetTheme.color(from: $0).opacity(0.2) } ?? Color.white.opacity(0.2))
-        )
-    }
-    
-    private func scopeInfo(for scope: String) -> (String, String) {
-        switch scope.lowercased() {
-        case "day":
-            return (String(localized: "Today"), "sun.max.fill")
-        case "week":
-            return (String(localized: "This Week"), "calendar")
-        case "month":
-            return (String(localized: "This Month"), "calendar.badge.clock")
-        default:
-            return (String(localized: "Today"), "sun.max.fill")
-        }
-    }
-    
-    private func formatDate(for intention: IntentionData) -> String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .long
-        formatter.timeStyle = .none
-        
-        switch intention.scope.lowercased() {
-        case "day":
-            return formatter.string(from: intention.scopeDate)
-        case "week":
-            let calendar = Calendar.current
-            let startOfWeek = calendar.dateInterval(of: .weekOfYear, for: intention.scopeDate)?.start ?? intention.scopeDate
-            let endOfWeek = calendar.dateInterval(of: .weekOfYear, for: intention.scopeDate)?.end ?? intention.scopeDate
-            let startStr = formatter.string(from: startOfWeek)
-            let endStr = formatter.string(from: calendar.date(byAdding: .day, value: -1, to: endOfWeek) ?? endOfWeek)
-            return "\(startStr) - \(endStr)"
-        case "month":
-            formatter.dateFormat = "MMMM yyyy"
-            return formatter.string(from: intention.scopeDate)
-        case "season", "year":
-            return (IntentionScope(rawValue: intention.scope) ?? .month).dateRangeLabel(for: intention.scopeDate)
-        default:
-            return formatter.string(from: intention.scopeDate)
-        }
+        return detail == .simplified ? near * 1.20 : near
     }
 }
 
+private struct PaperShore: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for row in 0..<4 {
+            let rise = CGFloat(row) * rect.height * 0.15
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY + rise))
+            path.addQuadCurve(to: CGPoint(x: rect.width * 0.57, y: rect.height * 0.61 + rise),
+                              control: CGPoint(x: rect.width * 0.27, y: rect.height * 0.87 + rise))
+            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.height * 0.19 + rise),
+                              control: CGPoint(x: rect.width * 0.84, y: rect.height * 0.20 + rise))
+        }
+        return path
+    }
+}
+#endif

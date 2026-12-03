@@ -43,3 +43,37 @@ for (label, scope, input, expected, calendar) in cases {
     print("PASS \(label)")
 }
 print("PASS all \(cases.count) widget calendar boundary checks")
+
+let utc = calendar(timeZone: "UTC")
+let yesterday = localDate("2026-12-02 00:00", calendar: utc)
+let today = localDate("2026-12-03 00:00", calendar: utc)
+let tomorrow = localDate("2026-12-04 00:00", calendar: utc)
+func record(_ text: String, scope: IntentionScope, date: Date, created: Date) -> IntentionWidgetRecord {
+    IntentionWidgetRecord(id: UUID(), text: text, scope: scope.rawValue, scopeDate: date, quote: nil,
+                          aiGenerated: false, backgroundColor: nil, textColor: nil, accentColor: nil,
+                          fontName: nil, createdAt: created)
+}
+let past = record("Yesterday", scope: .day, date: yesterday, created: yesterday)
+let older = record("Earlier draft", scope: .day, date: today, created: yesterday)
+let latest = record("Today", scope: .day, date: today, created: today)
+let next = record("Tomorrow", scope: .day, date: tomorrow, created: today)
+let week = record("This week", scope: .week, date: today, created: today)
+let library = [past, latest, week, next, older]
+func expect(_ snapshot: StillwaterWidgetSnapshot, at date: Date, matches expected: UUID?, _ label: String) {
+    precondition(snapshot.focus(at: date, calendar: utc)?.id == expected, label)
+    print("PASS " + label)
+}
+let automatic = StillwaterWidgetSnapshot(selectedID: nil, records: library)
+expect(automatic, at: today, matches: latest.id, "current day and newest creation take priority")
+expect(automatic, at: tomorrow, matches: next.id, "scheduled focus takes over at midnight")
+expect(.init(selectedID: past.id, records: library), at: tomorrow, matches: past.id, "historical choice persists across midnight")
+expect(.init(selectedID: next.id, records: library), at: today, matches: next.id, "future explicit selection is honored")
+expect(.init(selectedID: UUID(), records: library), at: today, matches: latest.id, "deleted choice follows current")
+expect(.init(selectedID: nil, records: [week, past]), at: today, matches: week.id, "broader focus takes over after expiration")
+expect(.init(selectedID: past.id, records: []), at: today, matches: nil, "empty library displays no intention")
+precondition(IntentionWidgetRecord.nextBoundary(in: library, after: today, calendar: utc) == tomorrow)
+var legacyRecord = try JSONSerialization.jsonObject(with: JSONEncoder().encode(latest)) as! [String: Any]
+legacyRecord.removeValue(forKey: "createdAt")
+let decoded = try JSONDecoder().decode(IntentionWidgetRecord.self, from: JSONSerialization.data(withJSONObject: legacyRecord))
+precondition(decoded.createdAt == nil && decoded.text == latest.text)
+print("PASS older records still decode and planned transitions use the calendar boundary")
