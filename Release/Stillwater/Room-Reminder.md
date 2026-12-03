@@ -19,7 +19,15 @@ The **14-second standard preview** uses the same production RealityKit meshes an
 - On visionOS 26 or later, open the system **Widgets** app, then **Library → Intentions → Intention Reminder → Add Widget**. Place it with the system bar and choose **Done**. visionOS manages the surface and room restoration. Tap the widget to reopen the floating reminder. Confirm **Open** if visionOS asks. [Apple’s spatial widget documentation](https://developer.apple.com/documentation/widgetkit/updating-your-widgets-for-visionos) · [Apple’s placement instructions](https://support.apple.com/en-us/124816)
 - **Choose an intention** selects the same record for the garden, reminder and widget. An explicit choice lasts across relaunches. **Follow current intention** resumes automatic calendar selection. An empty library shows an invitation to choose or create an intention. The gallery preview has an example, while the installed widget reads the actual library snapshot.
 
-## Local verification
+## Verification of the visionOS merge
+
+Application commit `71829de` brings Stillwater onto the public `main` baseline `4193c02`. The app retains version 1.0.1 (13). Xcode built the unsigned Release app for a generic visionOS device, the visionOS Simulator app and tests, and the iOS Simulator app. The device build contains the native widget with a visionOS 26.0 minimum. The host minimum is visionOS 1.0. Both bundles contain all 14 locales, and the compiled Stillwater and widget strings match their sources.
+
+All 11 integration checks passed on the visionOS 26.4 simulator. They cover intention selection, onboarding and relaunch, library search, garden controls and reentry, the French one-minute experience, and opening the reminder link while the app is running or closed. On visionOS 27.0, ten passed on the first run. The search test read the field before the last keystroke appeared. Commit `15220a6` made the test wait for the expected field value. The revised search test passed on both runtimes. The four result bundles are under `~/Library/Logs/Attunetion/Stillwater-Merge/`.
+
+The stereo movie and standard motion preview match the SHA-256 hashes above. All 22 widget calendar, selection and compatibility checks passed.
+
+## Original feature-branch verification
 
 Development branch `feature/stillwater-room-reminder` includes garden and reminder commit `44ccd56`, native scene routing commit `b1a8409` and restored-window handling in `9ca85b9`. The host app is version 1.0.1 (15). Xcode 27.2 (27B52) and the installed visionOS 27.2 SDK (24N120) built the unsigned generic arm64 device app. The host declares visionOS 1.0 and the embedded native WidgetKit extension declares visionOS 26.0. The iOS Simulator host also compiled. Both app and widget built resources match their source translations in all 14 languages.
 

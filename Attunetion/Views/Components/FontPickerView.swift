@@ -41,8 +41,7 @@ struct FontPickerView: View {
     }
     
     private var selectedFontOption: FontOption? {
-        guard let selectedFont = selectedFont else { return nil }
-        return FontOption.all.first { $0.id == selectedFont }
+        FontOption.option(for: selectedFont)
     }
     
     var body: some View {

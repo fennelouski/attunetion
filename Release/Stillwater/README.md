@@ -8,6 +8,8 @@ Choose an intention, enter the garden, and look along the lake. You can stay as 
 
 [Watch the 14-second scene preview](garden-preview.mp4) · [View the still](garden-preview.jpg)
 
+For the merged app, see the [visionOS merge verification](Room-Reminder.md#verification-of-the-visionos-merge). The build 15 records below describe the original development branch.
+
 ## December 3 baseline release receipt
 
 **Attunetion 1.0.1 (15). Physical Vision Pro sign-off is pending.** No physical Vision Pro appeared in Xcode’s device inventory. The [wearer test sheet](HEADSET-CHECK.md) covers local installation, depth and gaze, the speaker loop and the observations needed for sign-off.
