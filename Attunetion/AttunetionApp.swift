@@ -17,6 +17,11 @@ struct AttunetionApp: App {
     @State private var showOnboarding = true
     @State private var onboardingCompletionID = UUID()
 
+    #if os(visionOS)
+    @State private var stillwater = StillwaterSession()
+    @State private var didStartSpatialServices = false
+    #endif
+
     private static var testStoreID: UUID? {
         #if DEBUG && targetEnvironment(simulator)
         ProcessInfo.processInfo.environment["ATTUNETION_TEST_STORE"].flatMap(UUID.init(uuidString:))
@@ -24,7 +29,7 @@ struct AttunetionApp: App {
         nil
         #endif
     }
-    
+
     var sharedModelContainer: ModelContainer = {
         // Versioned schema preserves the existing app-private store.
         let cloudKitConfig = ModelConfiguration(
@@ -77,14 +82,14 @@ struct AttunetionApp: App {
 
         do {
             let container = try makeContainer(config: cloudKitConfig)
-            
+
             // Populate preset themes on first launch
             Task { @MainActor in
                 let context = container.mainContext
                 let themeRepo = ThemeRepository(modelContext: context)
                 try? PresetThemes.populatePresetThemes(in: themeRepo)
             }
-            
+
             return container
         } catch {
             // Retry with local-only store so migration can run without CloudKit validation
@@ -106,12 +111,15 @@ struct AttunetionApp: App {
             }
         }
     }()
-    
+
     init() {
+        #if os(visionOS)
+        StillwaterWorld.registerSystems()
+        #endif
         NotificationHandler.shared.setModelContext(sharedModelContainer.mainContext)
         // Set up notification delegate
         UNUserNotificationCenter.current().delegate = NotificationHandler.shared
-        
+
         // Setup notification categories
         Task {
             await NotificationManager.shared.setupNotificationCategories()
@@ -119,100 +127,127 @@ struct AttunetionApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .id(onboardingCompletionID)
-                .environmentObject(AppThemeManager(modelContext: sharedModelContainer.mainContext))
-                .environmentObject(BackendHealthManager.shared)
-                #if os(watchOS) || os(macOS)
-                .sheet(isPresented: $showOnboarding) {
-                    OnboardingContainerView {
-                        showOnboarding = false
-                        onboardingCompletionID = UUID()
-                    }
-                }
-                #else
-                .fullScreenCover(isPresented: $showOnboarding) {
-                    OnboardingContainerView {
-                        showOnboarding = false
-                        onboardingCompletionID = UUID()
-                    }
-                }
-                #endif
-                .onAppear {
-                    #if os(macOS)
-                    // On macOS, automatically mark onboarding as completed
-                    // Users can access help via the "How to create good intentions" button
-                    if !OnboardingManager.shared.hasCompletedOnboarding {
-                        OnboardingManager.shared.setModelContext(sharedModelContainer.mainContext)
-                        OnboardingManager.shared.completeOnboarding()
-                    }
-                    showOnboarding = false
-                    #else
-                    // Set model context for OnboardingManager
-                    OnboardingManager.shared.setModelContext(sharedModelContainer.mainContext)
-                    
-                    // Check if user has existing intentions - if so, skip onboarding
-                    let context = sharedModelContainer.mainContext
-                    let intentionRepo = IntentionRepository(modelContext: context)
-                    let existingIntentions = intentionRepo.getAll()
-                    let hasIntentions = !existingIntentions.isEmpty
-                    
-                    // If user has intentions, automatically complete onboarding
-                    if hasIntentions && !OnboardingManager.shared.hasCompletedOnboarding {
-                        OnboardingManager.shared.completeOnboarding()
-                    }
-                    
-                    // Only show onboarding if not completed AND no existing intentions
-                    showOnboarding = !OnboardingManager.shared.hasCompletedOnboarding && !hasIntentions
-                    #endif
+        #if os(visionOS)
+        WindowGroup(id: StillwaterSession.windowID) {
+            mainContent
+        }
+        .defaultSize(width: 1000, height: 660)
+        .modelContainer(sharedModelContainer)
 
-                    guard Self.testStoreID == nil else { return }
-                    
-                    // Check backend health on app launch
-                    Task { @MainActor in
-                        await BackendHealthManager.shared.checkBackendHealth()
+        ImmersiveSpace(id: StillwaterSession.spaceID) {
+            StillwaterImmersion()
+                .environment(stillwater)
+        }
+        .immersionStyle(selection: .constant(StillwaterSession.immersion), in: .progressive)
+        #else
+        WindowGroup {
+            mainContent
+        }
+        .modelContainer(sharedModelContainer)
+        #endif
+    }
+
+    private var mainContent: some View {
+        ContentView()
+            .id(onboardingCompletionID)
+            .environmentObject(AppThemeManager(modelContext: sharedModelContainer.mainContext))
+            .environmentObject(BackendHealthManager.shared)
+            #if os(visionOS)
+            .environment(stillwater)
+            #elseif os(watchOS) || os(macOS)
+            .sheet(isPresented: $showOnboarding) {
+                OnboardingContainerView {
+                    showOnboarding = false
+                    onboardingCompletionID = UUID()
+                }
+            }
+            #else
+            .fullScreenCover(isPresented: $showOnboarding) {
+                OnboardingContainerView {
+                    showOnboarding = false
+                    onboardingCompletionID = UUID()
+                }
+            }
+            #endif
+            .onAppear {
+                #if os(visionOS)
+                OnboardingManager.shared.setModelContext(sharedModelContainer.mainContext)
+                #elseif os(macOS)
+                // On macOS, automatically mark onboarding as completed
+                // Users can access help via the "How to create good intentions" button
+                if !OnboardingManager.shared.hasCompletedOnboarding {
+                    OnboardingManager.shared.setModelContext(sharedModelContainer.mainContext)
+                    OnboardingManager.shared.completeOnboarding()
+                }
+                showOnboarding = false
+                #else
+                // Set model context for OnboardingManager
+                OnboardingManager.shared.setModelContext(sharedModelContainer.mainContext)
+
+                // Check if user has existing intentions - if so, skip onboarding
+                let context = sharedModelContainer.mainContext
+                let intentionRepo = IntentionRepository(modelContext: context)
+                let existingIntentions = intentionRepo.getAll()
+                let hasIntentions = !existingIntentions.isEmpty
+
+                // If user has intentions, automatically complete onboarding
+                if hasIntentions && !OnboardingManager.shared.hasCompletedOnboarding {
+                    OnboardingManager.shared.completeOnboarding()
+                }
+
+                // Only show onboarding if not completed AND no existing intentions
+                showOnboarding = !OnboardingManager.shared.hasCompletedOnboarding && !hasIntentions
+                #endif
+
+                guard Self.testStoreID == nil else { return }
+                #if os(visionOS)
+                // Bringing the window back from the garden is part of the same visit.
+                guard !didStartSpatialServices else { return }
+                didStartSpatialServices = true
+                #endif
+
+                // Check backend health on app launch
+                Task { @MainActor in
+                    await BackendHealthManager.shared.checkBackendHealth()
+                }
+
+                // Reschedule notifications based on saved preferences
+                Task { @MainActor in
+                    let context = sharedModelContainer.mainContext
+                    let prefsRepo = UserPreferencesRepository(modelContext: context)
+                    if let prefs = prefsRepo.getPreferences() {
+                        let settings = prefs.notificationSettings
+                        await NotificationManager.shared.scheduleAllNotifications(settings: settings)
                     }
-                    
-                    // Reschedule notifications based on saved preferences
-                    Task { @MainActor in
-                        let context = sharedModelContainer.mainContext
-                        let prefsRepo = UserPreferencesRepository(modelContext: context)
-                        if let prefs = prefsRepo.getPreferences() {
-                            let settings = prefs.notificationSettings
-                            await NotificationManager.shared.scheduleAllNotifications(settings: settings)
-                        }
-                        
-                        // Sync widget data on app launch
-                        WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: context)
-                        
-                        // Check if auto-generation is needed
-                        let intentionRepo = IntentionRepository(modelContext: context)
-                        let profileRepo = UserProfileRepository(modelContext: context)
-                        let autoService = AutoIntentionService(
-                            apiClient: .shared,
-                            intentionRepository: intentionRepo,
-                            userProfileRepository: profileRepo,
-                            modelContext: context
-                        )
-                        
-                        if autoService.shouldGenerateIntentions() {
-                            // Generate intentions in background (don't block UI)
-                            Task {
-                                do {
-                                    try await autoService.generateCurrentWeekIntentions()
-                                    // Reload widget after generating
-                                    WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: context)
-                                } catch {
-                                    // Silently fail - user can manually generate if needed
-                                    print("Auto-generation failed: \(error.localizedDescription)")
-                                }
+
+                    // Sync widget data on app launch
+                    WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: context)
+
+                    // Check if auto-generation is needed
+                    let intentionRepo = IntentionRepository(modelContext: context)
+                    let profileRepo = UserProfileRepository(modelContext: context)
+                    let autoService = AutoIntentionService(
+                        apiClient: .shared,
+                        intentionRepository: intentionRepo,
+                        userProfileRepository: profileRepo,
+                        modelContext: context
+                    )
+
+                    if autoService.shouldGenerateIntentions() {
+                        // Generate intentions in background (don't block UI)
+                        Task {
+                            do {
+                                try await autoService.generateCurrentWeekIntentions()
+                                // Reload widget after generating
+                                WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: context)
+                            } catch {
+                                // Silently fail - user can manually generate if needed
+                                print("Auto-generation failed: \(error.localizedDescription)")
                             }
                         }
                     }
                 }
-        }
-        .modelContainer(sharedModelContainer)
+            }
     }
 }
 
@@ -222,7 +257,7 @@ struct ContentView: View {
     @EnvironmentObject var themeManager: AppThemeManager
     @State private var pendingURL: URL?
     @AppStorage("openNewIntentionFromNotification") private var openNewIntentionFromNotification = false
-    
+
     var body: some View {
         #if os(watchOS)
         WatchOSIntentionsView()
@@ -230,7 +265,13 @@ struct ContentView: View {
                 handleURL(url)
             }
         #else
-        IntentionsListView(pendingURL: $pendingURL)
+        Group {
+            #if os(visionOS)
+            StillwaterHome(pendingURL: $pendingURL)
+            #else
+            IntentionsListView(pendingURL: $pendingURL)
+            #endif
+        }
             .onAppear { handleNotificationNavigation() }
             .onChange(of: openNewIntentionFromNotification) { _, _ in handleNotificationNavigation() }
             .onOpenURL { url in
@@ -238,7 +279,7 @@ struct ContentView: View {
             }
         #endif
     }
-    
+
     private func handleURL(_ url: URL) {
         guard url.scheme == "dailyintentions" else { return }
         pendingURL = url
