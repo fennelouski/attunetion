@@ -135,7 +135,7 @@ struct AttunetionApp: App {
         }
         .defaultSize(width: 1000, height: 660)
         .modelContainer(sharedModelContainer)
-        .handlesExternalEvents(matching: ["dailyintentions://new", "dailyintentions://intention"])
+        .handlesExternalEvents(matching: StillwaterSession.RoomWindow.home.links)
 
         WindowGroup(Text("Stillwater", tableName: "Stillwater"), id: StillwaterSession.reminderID,
                     for: StillwaterSession.Reminder.self) { _ in
@@ -149,7 +149,7 @@ struct AttunetionApp: App {
         .defaultSize(width: 490, height: 310)
         .windowResizability(.contentSize)
         .modelContainer(sharedModelContainer)
-        .handlesExternalEvents(matching: ["dailyintentions://reminder"])
+        .handlesExternalEvents(matching: StillwaterSession.RoomWindow.reminder.links)
 
         ImmersiveSpace(id: StillwaterSession.spaceID) {
             StillwaterFocusReader { selection in
