@@ -148,8 +148,14 @@ final class AttunetionUITests: XCTestCase {
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), app.debugDescription)
         field.tap()
+
+        func expectQuery(_ text: String) {
+            let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)
+            XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 5), .completed, app.debugDescription)
+        }
+
         field.typeText("curious")
-        XCTAssertEqual(field.value as? String, "curious")
+        expectQuery("curious")
         XCTAssertTrue(app.staticTexts["Stay curious"].waitForExistence(timeout: 5), app.debugDescription)
         let filteredOut = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"),
@@ -157,7 +163,7 @@ final class AttunetionUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [filteredOut], timeout: 5), .completed, app.debugDescription)
         field.typeText("zzz")
-        XCTAssertEqual(field.value as? String, "curiouszzz")
+        expectQuery("curiouszzz")
         XCTAssertFalse(app.staticTexts["Stay curious"].exists)
         XCTAssertTrue(search.exists)
     }
