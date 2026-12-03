@@ -1,16 +1,20 @@
 # Stillwater on Apple Vision Pro
 
+[Watch in stereo on Vision Pro](Stillwater-Spatial.mov) · [Watch the moving-camera preview](garden-depth.mp4) · [Explore the daily intention reminder and verification](Room-Reminder.md)
+
+The current garden has three koi swimming at different depths over a contoured gravel bed. The stones, fish, garden table and distant shoreline separate as you lean. Select **Open reminder** on the home window to carry the same intention into your room.
+
 Choose an intention, enter the garden, and look along the lake. You can stay as long as you like. **Begin** starts a one-minute breathing guide. The lantern brightens for four seconds and settles for six, six times. Finishing sends a paper lantern onto the water. Pinch the lake to make ripples, use the Digital Crown to adjust immersion, or hide the controls to look around. **Return** brings back the selected intention.
 
 [Watch the 14-second scene preview](garden-preview.mp4) · [View the still](garden-preview.jpg)
 
-## December 3 release receipt
+## December 3 baseline release receipt
 
 **Attunetion 1.0.1 (15). Physical Vision Pro sign-off is pending.** No physical Vision Pro appeared in Xcode’s device inventory. The [wearer test sheet](HEADSET-CHECK.md) covers local installation, depth and gaze, the speaker loop and the observations needed for sign-off.
 
 | Check | Observed result |
 | --- | --- |
-| Source | The 32-file fingerprint at the end of this receipt still matches the working tree based on `ae15588`. The Stillwater changes are uncommitted. |
+| Source | The 32-file fingerprint below identifies the original garden inspected on December 3. The isolated reminder branch preserves that baseline in commit `66a6e5c`. |
 | Device compilation | Xcode 27.2 (`27B52`) built the unsigned `arm64` Release app for generic visionOS with SDK 27.2 (`24N120`). Its declared minimum OS is 1.0. |
 | visionOS 26.4 simulator | Both immersive UI tests passed on build `23O243` using the retained December 2 simulator app and test runner. The English controls, sound toggle and re-entry test took 43.965 seconds. The French test ran an uninterrupted breathing minute, checked the resting cue and returned home in 73.223 seconds. Both result bundles recorded zero failures, skips or runtime warnings. |
 | Bundle contents | The new device app and the retained visionOS 27 simulator app contain both landscape images, the lake soundscape, all 22 strings in each of the 14 locales, and the multiple-scene declaration. The compiled localization values match the source files. |
