@@ -6,6 +6,9 @@
 //
 
 import Foundation
+#if os(visionOS)
+import WidgetKit
+#endif
 
 /// Simplified intention data for widget display
 struct IntentionData: Codable {
@@ -82,7 +85,21 @@ struct WidgetUserState: Codable {
 class WidgetDataService {
     static let shared = WidgetDataService()
     
-    private let appGroupIdentifier = "group.com.nathanfennel.Attunetion"
+    private var appGroupIdentifier: String {
+        #if DEBUG && os(visionOS)
+        if let string = ProcessInfo.processInfo.environment["ATTUNETION_TEST_STORE"], let id = UUID(uuidString: string) {
+            return "attunetion.widget.test." + id.uuidString
+        }
+        #endif
+        return "group.com.nathanfennel.Attunetion"
+    }
+    #if os(visionOS)
+    private let selectionKey = "stillwaterSelectedIntentionID"
+    var stillwaterSelectionID: UUID? {
+        get { UserDefaults(suiteName: appGroupIdentifier)?.string(forKey: selectionKey).flatMap(UUID.init(uuidString:)) }
+        set { UserDefaults(suiteName: appGroupIdentifier)?.set(newValue?.uuidString, forKey: selectionKey) }
+    }
+    #endif
     private let intentionDataKey = "currentIntentionData"
     private let themeDataKey = "currentThemeData"
     private let frequencyKey = "defaultIntentionFrequency"
@@ -93,9 +110,22 @@ class WidgetDataService {
     private init() {}
 
     func saveWidgetRecords(_ records: [IntentionWidgetRecord]) {
+        #if os(visionOS)
+        let snapshot = StillwaterWidgetSnapshot(selectedID: stillwaterSelectionID, records: records.sorted { $0.id < $1.id })
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let defaults = UserDefaults(suiteName: appGroupIdentifier),
+              let data = try? encoder.encode(snapshot),
+              data != defaults.data(forKey: StillwaterWidgetSnapshot.key) else { return }
+        defaults.set(data, forKey: StillwaterWidgetSnapshot.key)
+        if #available(visionOS 26, *), appGroupIdentifier == "group.com.nathanfennel.Attunetion" {
+            WidgetCenter.shared.reloadTimelines(ofKind: "IntentionWidget")
+        }
+        #else
         guard let defaults = UserDefaults(suiteName: appGroupIdentifier),
               let data = try? JSONEncoder().encode(records) else { return }
         defaults.set(data, forKey: recordsKey)
+        #endif
     }
     
     /// Update widget data with intention and theme data (called from main app)

@@ -81,12 +81,19 @@ extension WidgetDataService {
         }
         // Retain current and scheduled future focuses, not merely the one chosen today.
         let now = Date()
-        saveWidgetRecords(allIntentions.filter { ($0.scope.interval(containing: $0.date)?.end ?? .distantPast) > now }.map { item in
+        #if os(visionOS)
+        let selectedID = stillwaterSelectionID
+        #else
+        let selectedID: UUID? = nil
+        #endif
+        saveWidgetRecords(allIntentions.filter { item in
+            item.id == selectedID || (item.scope.interval(containing: item.date)?.end ?? .distantPast) > now
+        }.map { item in
             let theme = snapshotTheme(for: item)
             return IntentionWidgetRecord(id: item.id, text: item.text, scope: item.scope.rawValue,
                 scopeDate: item.date, quote: item.quote, aiGenerated: item.aiGenerated,
                 backgroundColor: theme?.backgroundColor, textColor: theme?.textColor,
-                accentColor: theme?.accentColor, fontName: theme?.fontName)
+                accentColor: theme?.accentColor, fontName: theme?.fontName, createdAt: item.createdAt)
         })
         
         // Get current intention - use provided one if it's actually current, otherwise query

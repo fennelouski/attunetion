@@ -22,13 +22,8 @@ struct StillwaterGarden<Controls: View>: View {
 
     var body: some View {
         RealityView { content, attachments in
-            if let panel = attachments.entity(for: "session") {
-                panel.position = [0, 1.45, -1.65]
-                content.add(panel)
-            }
-
             let sculpture = GardenSculpture.make()
-            sculpture.position = [0, 0.77, -2.13]
+            sculpture.position = GardenSculpture.position
             content.add(sculpture)
             GardenSculpture.setBreath(in: sculpture, amount: breath, isStill: isStill)
 
@@ -45,6 +40,11 @@ struct StillwaterGarden<Controls: View>: View {
                 lakeActivation = content.subscribe(to: AccessibilityEvents.Activate.self, on: water) { event in
                     StillwaterWorld.touch(event.entity, at: [1.45, 0, -2.65])
                 }
+            }
+            // Present gaze targets once the world and its input surfaces are in place.
+            if let panel = attachments.entity(for: "session") {
+                panel.position = [0, 1.45, -1.65]
+                content.add(panel)
             }
         } update: { content, attachments in
             attachments.entity(for: "session")?.position.y = controlsCollapsed ? 1.10 : 1.45
@@ -87,6 +87,7 @@ private let turn = 2 * Float.pi
 @MainActor
 enum GardenSculpture {
     static let name = "Stillwater sculpture"
+    static let position = GardenPoint(0, 0.77, -2.13)
     private static let lanternName = "Paper lantern"
 
     static func make() -> Entity {
@@ -110,7 +111,10 @@ enum GardenSculpture {
         var stand = GardenMesh()
         for x: Float in [-0.72, 0.72] {
             for z: Float in [-0.25, 0.25] {
-                stand.timber(center: [x, -0.465, z], size: [0.104, 0.66, 0.103])
+                let mortise: Float = -0.135
+                let bed = StillwaterWatershed.bedHeight(x: position.x + x, z: position.z + z)
+                let foot = bed - position.y - 0.05
+                stand.timber(center: [x, (mortise + foot) / 2, z], size: [0.104, mortise - foot, 0.103])
             }
             stand.timber(center: [x, -0.166, 0], size: [0.13, 0.098, 0.83])
         }

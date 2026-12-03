@@ -5,20 +5,24 @@ import SwiftUI
 struct StillwaterHome: View {
     @Binding var pendingURL: URL?
 
+    var body: some View {
+        StillwaterFocusReader { selection in
+            StillwaterHomeContent(pendingURL: $pendingURL, selection: selection)
+        }
+    }
+}
+
+private struct StillwaterHomeContent: View {
+    @Binding var pendingURL: URL?
+    let selection: StillwaterSelection
+
     @Environment(StillwaterSession.self) private var session
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.calendar) private var calendar
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    @Query(sort: [
-        SortDescriptor(\Intention.date, order: .reverse),
-        SortDescriptor(\Intention.createdAt, order: .reverse)
-    ]) private var intentions: [Intention]
-
-    @State private var referenceDate = Date()
     @State private var showingLibrary = false
     @State private var sheet: HomeSheet?
 
@@ -34,19 +38,11 @@ struct StillwaterHome: View {
         }
     }
 
-    // The shortest current period has priority, just as it does in the library and widget.
-    private var currentIntentions: [Intention] {
-        IntentionScope.allCases.compactMap { scope in
-            intentions.first { $0.scope == scope && scope.isCurrent($0.date, at: referenceDate, calendar: calendar) }
-        }
-    }
-
-    private var focus: Intention? {
-        intentions.first { $0.id == session.selectedIntentionID } ?? currentIntentions.first
-    }
+    private var intentions: [Intention] { selection.intentions }
+    private var focus: Intention? { selection.focus }
 
     private var shelfIntentions: [Intention] {
-        var items = Array(currentIntentions.prefix(3))
+        var items = Array(selection.currentIntentions.prefix(3))
         for intention in intentions where items.count < 3 && !items.contains(where: { $0.id == intention.id }) {
             items.append(intention)
         }
@@ -86,7 +82,7 @@ struct StillwaterHome: View {
             case .guide:
                 IntentionGuideView(modelContext: modelContext)
             case .choose:
-                StillwaterChooser(intentions: intentions, selectedID: focus?.id) { selection in
+                StillwaterChooser(intentions: intentions, selectedID: selection.explicitID) { selection in
                     session.selectedIntentionID = selection
                     sheet = nil
                 }
@@ -96,21 +92,6 @@ struct StillwaterHome: View {
             Button("OK", role: .cancel) {}
         }
         .onChange(of: pendingURL, initial: true) { _, _ in followPendingLink() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { referenceDate = Date() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            referenceDate = Date()
-        }
-        .onChange(of: intentions.map(\.id)) {
-            if let selected = session.selectedIntentionID, !intentions.contains(where: { $0.id == selected }) {
-                session.selectedIntentionID = nil
-            }
-        }
-        .onChange(of: intentions.map(\.updatedAt)) {
-            guard !showingLibrary else { return }
-            WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: modelContext)
-        }
         #if DEBUG && targetEnvironment(simulator)
         .onAppear {
             let environment = ProcessInfo.processInfo.environment
@@ -134,10 +115,13 @@ struct StillwaterHome: View {
                         Spacer(minLength: 15)
                         StillwaterFocus(
                             intention: focus,
-                            referenceDate: referenceDate,
+                            referenceDate: selection.date,
                             isAvailable: session.phase == .closed,
                             start: {
-                                Task { await session.start(intention: focus, open: openImmersiveSpace, dismissWindow: dismissWindow) }
+                                Task { await session.start(open: openImmersiveSpace, dismissWindow: dismissWindow) }
+                            },
+                            openReminder: {
+                                session.showReminder(openWindow: openWindow, dismissWindow: dismissWindow)
                             }
                         )
                         .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : max(310, geometry.size.width * 0.60),
@@ -277,7 +261,7 @@ private struct StillwaterFocus: View {
     let intention: Intention?
     let referenceDate: Date
     let isAvailable: Bool
-    let start: () -> Void
+    let start, openReminder: () -> Void
 
     @ScaledMetric(relativeTo: .largeTitle) private var typeSize: CGFloat = 62
 
@@ -313,36 +297,61 @@ private struct StillwaterFocus: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("stillwater-focus")
 
-            HStack(spacing: 18) {
-                Button(action: start) {
-                    Label {
-                        Text("Enter the garden", tableName: "Stillwater")
-                    } icon: {
-                        Image(systemName: "visionpro")
-                    }
-                    .font(.headline)
-                    .padding(.horizontal, 4)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) {
+                    gardenAction
+                    reminderAction
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(StillwaterInk.gold)
-                .foregroundStyle(StillwaterInk.shore)
-                .disabled(!isAvailable)
-                .accessibilityIdentifier("stillwater-enter")
-
-                HStack(spacing: 6) {
-                    Image(systemName: "clock")
-                    Text(Duration.seconds(60), format: .units(allowed: [.minutes], width: .abbreviated))
+                VStack(alignment: .leading, spacing: 10) {
+                    gardenAction
+                    reminderAction
                 }
-                .font(.subheadline)
-                .foregroundStyle(StillwaterInk.paper)
-                .accessibilityElement(children: .combine)
             }
             .padding(.top, 6)
         }
     }
+
+    private var gardenAction: some View {
+        HStack(spacing: 10) {
+            Button(action: start) {
+                Label {
+                    Text("Enter the garden", tableName: "Stillwater")
+                } icon: {
+                    Image(systemName: "visionpro")
+                }
+                .font(.headline)
+                .padding(.horizontal, 4)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(StillwaterInk.gold)
+            .foregroundStyle(StillwaterInk.shore)
+            .disabled(!isAvailable)
+            .accessibilityIdentifier("stillwater-enter")
+
+            HStack(spacing: 5) {
+                Image(systemName: "clock")
+                Text(Duration.seconds(60), format: .units(allowed: [.minutes], width: .abbreviated))
+            }
+            .font(.subheadline)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var reminderAction: some View {
+        Button(action: openReminder) {
+            Label {
+                Text("Open reminder", tableName: "Stillwater")
+            } icon: {
+                Image(systemName: "macwindow")
+            }
+        }
+        .buttonStyle(.bordered)
+        .disabled(!isAvailable)
+        .accessibilityIdentifier("stillwater-open-reminder")
+    }
 }
 
-private struct StillwaterLandscapeBackdrop: View {
+struct StillwaterLandscapeBackdrop: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
@@ -414,7 +423,7 @@ private struct StillwaterShelfChoice: View {
 private struct StillwaterChooser: View {
     let intentions: [Intention]
     let selectedID: UUID?
-    let select: (UUID) -> Void
+    let select: (UUID?) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
@@ -425,28 +434,47 @@ private struct StillwaterChooser: View {
 
     var body: some View {
         NavigationStack {
-            List(matches, id: \.id) { intention in
-                Button {
-                    select(intention.id)
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 8) {
-                                Text(verbatim: intention.scope.displayName)
-                                Text(intention.date, format: .dateTime.year().month().day())
+            List {
+                if search.isEmpty {
+                    Button {
+                        select(nil)
+                    } label: {
+                        HStack {
+                            Label {
+                                Text("Follow current intention", tableName: "Stillwater")
+                            } icon: {
+                                Image(systemName: "calendar")
                             }
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            Text(verbatim: intention.text)
-                        }
-                        Spacer()
-                        if intention.id == selectedID {
-                            Image(systemName: "checkmark")
+                            Spacer()
+                            if selectedID == nil { Image(systemName: "checkmark") }
                         }
                     }
+                    .accessibilityAddTraits(selectedID == nil ? .isSelected : [])
+                    .accessibilityIdentifier("stillwater-follow-current")
                 }
-                .accessibilityAddTraits(intention.id == selectedID ? .isSelected : [])
-                .accessibilityIdentifier("stillwater-choice-\(intention.id.uuidString)")
+                ForEach(matches, id: \.id) { intention in
+                    Button {
+                        select(intention.id)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack(spacing: 8) {
+                                    Text(verbatim: intention.scope.displayName)
+                                    Text(intention.date, format: .dateTime.year().month().day())
+                                }
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                Text(verbatim: intention.text)
+                            }
+                            Spacer()
+                            if intention.id == selectedID {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                    .accessibilityAddTraits(intention.id == selectedID ? .isSelected : [])
+                    .accessibilityIdentifier("stillwater-choice-\(intention.id.uuidString)")
+                }
             }
             .overlay {
                 if !search.isEmpty && matches.isEmpty {
@@ -464,7 +492,7 @@ private struct StillwaterChooser: View {
     }
 }
 
-private struct StillwaterSeal: View {
+struct StillwaterSeal: View {
     var body: some View {
         Canvas { context, size in
             // A reflected moon at the horizon, drawn as one mark at any display scale.
@@ -481,14 +509,14 @@ private struct StillwaterSeal: View {
     }
 }
 
-private enum StillwaterInk {
+enum StillwaterInk {
     static let shore = Color(red: 0.038, green: 0.104, blue: 0.113)
     static let paper = Color(red: 0.979, green: 0.965, blue: 0.913)
     static let secondary = Color(red: 0.735, green: 0.806, blue: 0.786)
     static let gold = Color(red: 0.94, green: 0.832, blue: 0.657)
 }
 
-private extension IntentionScope {
+extension IntentionScope {
     var stillwaterSymbol: String {
         switch self {
         case .day: "sun.max"

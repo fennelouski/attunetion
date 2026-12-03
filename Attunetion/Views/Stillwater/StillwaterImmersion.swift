@@ -5,6 +5,7 @@ import SwiftUI
 
 /// The garden is open-ended. The user can start, interrupt or repeat a guided minute inside it.
 struct StillwaterImmersion: View {
+    let focus: String?
     @Environment(StillwaterSession.self) private var session
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissImmersiveSpace) private var dismissSpace
@@ -20,21 +21,10 @@ struct StillwaterImmersion: View {
             let elapsed = guide.elapsed
             StillwaterGarden(breath: guide.light(at: elapsed), isStill: reduceMotion || guide.mode == .paused || scenePhase != .active,
                              completedMinutes: guide.completedMinutes, controlsCollapsed: controlsCollapsed) {
-                StillwaterControls(
-                    focus: session.focusText,
-                    mode: guide.mode,
-                    elapsed: elapsed,
-                    soundEnabled: sound.enabled,
-                    collapsed: $controlsCollapsed,
-                    begin: { guide.begin() },
-                    pause: { guide.pause() },
-                    resume: { guide.resume() },
-                    finish: { guide.finish() },
-                    toggleSound: sound.toggle,
-                    leave: {
-                        Task { await session.leave(openWindow: openWindow, dismissSpace: dismissSpace) }
-                    }
-                )
+                if session.phase == .open || session.phase == .closing {
+                    controls(at: elapsed)
+                        .disabled(session.phase == .closing)
+                }
             }
         }
         .onDisappear {
@@ -55,6 +45,27 @@ struct StillwaterImmersion: View {
                 guide.finish()
             } catch { /* A pause, restart or exit cancelled this interval. */ }
         }
+    }
+
+    private func controls(at elapsed: Double) -> some View {
+        StillwaterControls(
+            focus: focus,
+            mode: guide.mode,
+            elapsed: elapsed,
+            soundEnabled: sound.enabled,
+            collapsed: $controlsCollapsed,
+            begin: { guide.begin() },
+            pause: { guide.pause() },
+            resume: { guide.resume() },
+            finish: { guide.finish() },
+            toggleSound: sound.toggle,
+            showReminder: {
+                Task { await session.leave(to: .reminder, openWindow: openWindow, dismissSpace: dismissSpace) }
+            },
+            leave: {
+                Task { await session.leave(openWindow: openWindow, dismissSpace: dismissSpace) }
+            }
+        )
     }
 }
 
@@ -114,7 +125,7 @@ private struct StillwaterControls: View {
     let elapsed: Double
     let soundEnabled: Bool
     @Binding var collapsed: Bool
-    let begin, pause, resume, finish, toggleSound, leave: () -> Void
+    let begin, pause, resume, finish, toggleSound, showReminder, leave: () -> Void
 
     private let gold = Color(red: 0.97, green: 0.84, blue: 0.65)
 
@@ -176,6 +187,14 @@ private struct StillwaterControls: View {
             .frame(maxHeight: min(readingHeight, 250))
             .fixedSize(horizontal: false, vertical: true)
 
+            if mode == .idle {
+                Text("Turn the Digital Crown to adjust immersion.", tableName: "Stillwater")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if mode == .guiding || mode == .paused {
                 ProgressView(value: elapsed, total: StillwaterMinute.duration)
                     .tint(gold)
@@ -197,6 +216,7 @@ private struct StillwaterControls: View {
                 }
             }
             .padding(.top, 3)
+            action("Show reminder", icon: "macwindow", id: "garden-reminder", perform: showReminder)
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 16)

@@ -15,6 +15,8 @@ enum StillwaterWatershed {
     private static let horizon: Float = 0.56
     private static let eyeHeight: Float = 1.45
 
+    static let waterLevel: Float = 0.10
+
     static func sky(material: UnlitMaterial) -> Entity {
         let slices = 128
         let rows = 52
@@ -67,7 +69,13 @@ enum StillwaterWatershed {
         // A deeper opaque layer supplies the blue-green bed below the koi. Reflections skim the
         // translucent upper layer, softening the fish as they pass beneath the waterline.
         var bed = MeshDescriptor(name: "Deep water")
-        bed.positions = .init(vertices.map { $0.position - [0, 0.24, 0] })
+        bed.positions = .init(vertices.map { vertex in
+            // Keep the distant reflection registered with the sky. The basin drops
+            // below the three-dimensional gravel and swimming fish in the near field.
+            let radius = simd_length(vertex.position)
+            let near = max(0, 1 - radius / 12)
+            return vertex.position - [0, 0.24 + 0.84 * near * near, 0]
+        })
         bed.textureCoordinates = .init(vertices.map(\.uv))
         bed.primitives = .triangles(indices)
         if let resource = try? MeshResource.generate(from: [bed]) {
@@ -92,6 +100,103 @@ enum StillwaterWatershed {
             water.addChild(ModelEntity(mesh: resource, materials: [reflection]))
         }
         return nil
+    }
+
+    /// Lakebed elevation in world meters. The same undulating surface supports the
+    /// gravel and receives the koi shadows, including as the fish leave a raised bar.
+    static func bedHeight(x: Float, z: Float) -> Float {
+        let channel = sin(1.3 * x + 0.64 * z) + 0.48 * sin(2.1 * z - 0.43 * x)
+        return -0.34 + 0.051 * channel + 0.014 * sin(4.7 * x + 2.6 * z)
+    }
+
+    static func makeShoal() -> Entity {
+        let shoal = Entity()
+        shoal.name = "Submerged gravel bars"
+        var bed = GardenMesh()
+        bed.patch(columns: 64, rows: 44) { u, v in
+            let x = (u - 0.5) * 7.6
+            let z = -5.9 + v * 6.1
+            return [x, bedHeight(x: x, z: z), z]
+        }
+        if let sandstone = sedimentTexture() {
+            var silt = PhysicallyBasedMaterial()
+            silt.baseColor = .init(tint: .white, texture: .init(sandstone))
+            if #available(visionOS 2, *) { silt.writesDepth = false }
+            else { silt.opacityThreshold = 0.008 }
+            silt.roughness = 0.97
+            silt.blending = .transparent(opacity: .init(floatLiteral: 1))
+            bed.add(to: shoal, material: silt)
+        }
+
+        // Pebbles gather in the lee of larger stones. Group each mineral into one
+        // draw instead of adding a model or per-frame update for every pebble.
+        let bars: [(x: Float, z: Float, spread: Float)] = [
+            (-2.24, -1.71, 0.78), (-1.47, -2.24, 0.55), (-1.01, -2.60, 0.43),
+            (-0.65, -1.04, 0.64), (0.02, -1.12, 0.44), (0.43, -1.45, 0.32),
+            (1.66, -2.76, 0.87), (1.19, -3.40, 0.57), (0.75, -3.85, 0.43)
+        ]
+        var seed: UInt32 = 0x41C653
+        func random() -> Float {
+            seed = 1_664_525 &* seed &+ 1_013_904_223
+            return Float(seed >> 8) / 16_777_216
+        }
+        var stones = Array(repeating: GardenMesh(), count: 3)
+        for (cluster, bar) in bars.enumerated() {
+            let angle = cluster < 6 ? Float(-0.42) : 0.78
+            for index in 0..<31 {
+                let r = sqrt(random())
+                let a = 2 * Float.pi * random()
+                let along = bar.spread * r * cos(a)
+                let across = 0.41 * bar.spread * r * sin(a)
+                let x = bar.x + along * cos(angle) - across * sin(angle)
+                let z = bar.z + along * sin(angle) + across * cos(angle)
+                let radius = index == 0 ? 0.17 * bar.spread : 0.019 + 0.066 * pow(random(), 2)
+                let size = GardenPoint(radius * (1 + 0.50 * random()), radius * (0.33 + 0.29 * random()), radius)
+                let center = GardenPoint(x, bedHeight(x: x, z: z) + 0.12 * size.y, z)
+                stones[Int(random() * 3)].stone(at: center, size: size, seed: a, columns: 9, rows: 5)
+            }
+        }
+        for (mesh, tone) in zip(stones, [0x596964, 0x79837A, 0x435B58]) {
+            mesh.add(to: shoal, material: GardenSculpture.material(tone, roughness: 0.74, grain: GardenSculpture.grain))
+        }
+        return shoal
+    }
+
+    /// Graded translucency lets the silt give way to the deep, reflective water
+    /// without exposing the edge of a rectangular mesh.
+    private static func sedimentTexture() -> TextureResource? {
+        let width = 512, height = 384
+        var rgba = [UInt8]()
+        rgba.reserveCapacity(width * height * 4)
+        var noise: UInt32 = 7301
+        for row in 0..<height {
+            let v = Float(row) / Float(height - 1)
+            for column in 0..<width {
+                let u = Float(column) / Float(width - 1)
+                let x = (u - 0.5) * 2
+                let z = (v - 0.5) * 2
+                noise = noise &* 1_664_525 &+ 1_013_904_223
+                let grain = Float(noise >> 24) / 255
+                let eddy = cos(4.6 * x + 2.3 * z) + 0.5 * sin(8 * z - 2 * x)
+                let edge = 1 - x * x - z * z - 0.15 * eddy
+                let blend = min(1, max(0, 2.9 * edge))
+                let band = sin(35 * z + 6 * sin(4 * x) + 2.3 * sin(9 * z + 2 * x))
+                let tone = Int(13 * eddy + 9 * band + 34 * (grain - 0.5))
+                let alpha = UInt8(210 * blend * blend * (3 - 2 * blend))
+                // CGImage uses premultiplied RGBA for the translucent margins.
+                for base in [86, 103, 95] {
+                    rgba.append(UInt8(clamping: (base + tone) * Int(alpha) / 255))
+                }
+                rgba.append(alpha)
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData),
+              let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                                  bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { return nil }
+        return try? TextureResource.generate(from: image, options: .init(semantic: .color))
     }
 
     static func rippleMesh() -> MeshResource {

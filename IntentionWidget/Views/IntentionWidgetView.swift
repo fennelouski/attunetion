@@ -1,3 +1,4 @@
+#if !os(visionOS)
 //
 //  IntentionWidgetView.swift
 //  IntentionWidget
@@ -37,17 +38,9 @@ struct IntentionWidgetView: View {
         case .accessoryInline:
             LockScreenInlineWidgetView(entry: entry)
                 .widgetURL(accessoryURL)
-        #if os(visionOS)
-        case .systemExtraLarge:
-            // visionOS spatial widget - poster style for pinning in virtual space
-            SpatialPosterWidgetView(entry: entry)
-        case .systemExtraLargeRectangular:
-            // visionOS spatial widget - rectangular poster style
-            SpatialPosterWidgetView(entry: entry)
-        #endif
         default:
             MediumWidgetView(entry: entry)
         }
     }
 }
-
+#endif

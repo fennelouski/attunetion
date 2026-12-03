@@ -133,11 +133,29 @@ struct AttunetionApp: App {
         }
         .defaultSize(width: 1000, height: 660)
         .modelContainer(sharedModelContainer)
+        .handlesExternalEvents(matching: ["dailyintentions://new", "dailyintentions://intention"])
+
+        WindowGroup(Text("Stillwater", tableName: "Stillwater"), id: StillwaterSession.reminderID,
+                    for: StillwaterSession.Reminder.self) { _ in
+            StillwaterReminder()
+                .modifier(StillwaterRoomLinks(window: .reminder))
+                .environment(stillwater)
+                .onAppear(perform: startServices)
+        } defaultValue: {
+            .intention
+        }
+        .defaultSize(width: 490, height: 310)
+        .windowResizability(.contentSize)
+        .modelContainer(sharedModelContainer)
+        .handlesExternalEvents(matching: ["dailyintentions://reminder"])
 
         ImmersiveSpace(id: StillwaterSession.spaceID) {
-            StillwaterImmersion()
-                .environment(stillwater)
+            StillwaterFocusReader { selection in
+                StillwaterImmersion(focus: selection.focus?.text)
+            }
+            .environment(stillwater)
         }
+        .modelContainer(sharedModelContainer)
         .immersionStyle(selection: .constant(StillwaterSession.immersion), in: .progressive)
         #else
         WindowGroup {
@@ -199,55 +217,59 @@ struct AttunetionApp: App {
                 showOnboarding = !OnboardingManager.shared.hasCompletedOnboarding && !hasIntentions
                 #endif
 
-                guard Self.testStoreID == nil else { return }
-                #if os(visionOS)
-                // Bringing the window back from the garden is part of the same visit.
-                guard !didStartSpatialServices else { return }
-                didStartSpatialServices = true
-                #endif
+                startServices()
+            }
+    }
 
-                // Check backend health on app launch
-                Task { @MainActor in
-                    await BackendHealthManager.shared.checkBackendHealth()
-                }
+    private func startServices() {
+        guard Self.testStoreID == nil else { return }
+        #if os(visionOS)
+        // Bringing the window back from the garden is part of the same visit.
+        guard !didStartSpatialServices else { return }
+        didStartSpatialServices = true
+        #endif
 
-                // Reschedule notifications based on saved preferences
-                Task { @MainActor in
-                    let context = sharedModelContainer.mainContext
-                    let prefsRepo = UserPreferencesRepository(modelContext: context)
-                    if let prefs = prefsRepo.getPreferences() {
-                        let settings = prefs.notificationSettings
-                        await NotificationManager.shared.scheduleAllNotifications(settings: settings)
-                    }
+        // Check backend health on app launch
+        Task { @MainActor in
+            await BackendHealthManager.shared.checkBackendHealth()
+        }
 
-                    // Sync widget data on app launch
-                    WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: context)
+        // Reschedule notifications based on saved preferences
+        Task { @MainActor in
+            let context = sharedModelContainer.mainContext
+            let prefsRepo = UserPreferencesRepository(modelContext: context)
+            if let prefs = prefsRepo.getPreferences() {
+                let settings = prefs.notificationSettings
+                await NotificationManager.shared.scheduleAllNotifications(settings: settings)
+            }
 
-                    // Check if auto-generation is needed
-                    let intentionRepo = IntentionRepository(modelContext: context)
-                    let profileRepo = UserProfileRepository(modelContext: context)
-                    let autoService = AutoIntentionService(
-                        apiClient: .shared,
-                        intentionRepository: intentionRepo,
-                        userProfileRepository: profileRepo,
-                        modelContext: context
-                    )
+            // Sync widget data on app launch
+            WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: context)
 
-                    if autoService.shouldGenerateIntentions() {
-                        // Generate intentions in background (don't block UI)
-                        Task {
-                            do {
-                                try await autoService.generateCurrentWeekIntentions()
-                                // Reload widget after generating
-                                WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: context)
-                            } catch {
-                                // Silently fail - user can manually generate if needed
-                                print("Auto-generation failed: \(error.localizedDescription)")
-                            }
-                        }
+            // Check if auto-generation is needed
+            let intentionRepo = IntentionRepository(modelContext: context)
+            let profileRepo = UserProfileRepository(modelContext: context)
+            let autoService = AutoIntentionService(
+                apiClient: .shared,
+                intentionRepository: intentionRepo,
+                userProfileRepository: profileRepo,
+                modelContext: context
+            )
+
+            if autoService.shouldGenerateIntentions() {
+                // Generate intentions in background (don't block UI)
+                Task {
+                    do {
+                        try await autoService.generateCurrentWeekIntentions()
+                        // Reload widget after generating
+                        WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: context)
+                    } catch {
+                        // Silently fail - user can manually generate if needed
+                        print("Auto-generation failed: \(error.localizedDescription)")
                     }
                 }
             }
+        }
     }
 }
 
@@ -255,7 +277,11 @@ struct AttunetionApp: App {
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @EnvironmentObject var themeManager: AppThemeManager
+    #if os(visionOS)
+    @Environment(StillwaterSession.self) private var stillwater
+    #else
     @State private var pendingURL: URL?
+    #endif
     @AppStorage("openNewIntentionFromNotification") private var openNewIntentionFromNotification = false
 
     var body: some View {
@@ -267,27 +293,33 @@ struct ContentView: View {
         #else
         Group {
             #if os(visionOS)
-            StillwaterHome(pendingURL: $pendingURL)
+            @Bindable var session = stillwater
+            StillwaterHome(pendingURL: $session.pendingHomeURL)
+                .modifier(StillwaterRoomLinks(window: .home))
             #else
             IntentionsListView(pendingURL: $pendingURL)
             #endif
         }
             .onAppear { handleNotificationNavigation() }
             .onChange(of: openNewIntentionFromNotification) { _, _ in handleNotificationNavigation() }
-            .onOpenURL { url in
-                handleURL(url)
-            }
+            #if !os(visionOS)
+            .onOpenURL { url in handleURL(url) }
+            #endif
         #endif
     }
 
     private func handleURL(_ url: URL) {
         guard url.scheme == "dailyintentions" else { return }
+        #if os(visionOS)
+        stillwater.pendingHomeURL = url
+        #else
         pendingURL = url
+        #endif
     }
 
     private func handleNotificationNavigation() {
         guard openNewIntentionFromNotification else { return }
-        pendingURL = URL(string: "dailyintentions://new")
+        if let url = URL(string: "dailyintentions://new") { handleURL(url) }
         openNewIntentionFromNotification = false
     }
 }

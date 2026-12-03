@@ -15,28 +15,37 @@ enum StillwaterKoi {
         let speed: Float
         let offset: Float
         let scale: Float
+        let depth: Float
     }
 
     private static let paths = [
-        SwimPath(center: [-1.13, -2.74], radii: [0.69, 0.66], speed: 0.071, offset: 2.84, scale: 1.12),
-        SwimPath(center: [1.11, -2.76], radii: [0.76, 0.54], speed: -0.079, offset: 0.33, scale: 0.90),
-        SwimPath(center: [0.20, -1.82], radii: [1.18, 0.36], speed: 0.061, offset: 1.87, scale: 1.02)
+        SwimPath(center: [-1.13, -2.74], radii: [0.69, 0.66], speed: 0.071, offset: 2.84, scale: 1.12, depth: 0.12),
+        SwimPath(center: [1.11, -2.76], radii: [0.76, 0.54], speed: -0.079, offset: 0.33, scale: 0.90, depth: 0.23),
+        SwimPath(center: [0.20, -1.82], radii: [1.18, 0.36], speed: 0.061, offset: 1.87, scale: 1.02, depth: 0.16)
     ]
 
     static func make() -> Entity {
         let school = Entity()
         school.name = "Stillwater koi"
+        let shadowMaterial = softShadow()
+        let projection = MeshResource.generatePlane(width: 0.34, depth: 0.79)
         for (variety, path) in paths.enumerated() {
+            let swimmer = Entity()
             let fish = makeFish(variety)
             fish.scale = .init(repeating: path.scale)
-            school.addChild(fish)
+            swimmer.addChild(fish)
+            if let shadowMaterial {
+                swimmer.addChild(ModelEntity(mesh: projection, materials: [shadowMaterial]))
+            }
+            school.addChild(swimmer)
         }
         update(school, time: 0)
         return school
     }
 
     static func update(_ school: Entity, time: Float) {
-        for (index, fish) in school.children.enumerated() {
+        for (index, swimmer) in school.children.enumerated() {
+            guard let fish = swimmer.children.first else { continue }
             let i = Float(index)
             let path = paths[index]
             let angle = time * path.speed + path.offset
@@ -45,11 +54,27 @@ enum StillwaterKoi {
             let z = path.center.y + path.radii.y * sin(angle)
             let tailbeat = time * (2.25 + 0.15 * i) + i * 1.4
 
-            // The back approaches the 0.10 m reflective skin on a swell; the body stays in the lake.
-            fish.position = [x, 0.044 + 0.007 * sin(2 * angle + i), z]
+            let depth = path.depth + 0.028 * sin(2 * angle + i)
+            fish.position = [x, StillwaterWatershed.waterLevel - depth, z]
             let heading = atan2(-path.radii.x * sin(angle) * path.speed, path.radii.y * cos(angle) * path.speed)
             fish.orientation = simd_quatf(angle: heading + 0.024 * sin(tailbeat), axis: [0, 1, 0])
                 * simd_quatf(angle: 0.036 * cos(tailbeat * 0.5), axis: [0, 0, 1])
+
+            if swimmer.children.count > 1 {
+                // Moonlight falls from the right rear. Project the soft silhouette onto
+                // the local slope, separating the back, the waterline and the bottom.
+                let bottom = StillwaterWatershed.bedHeight(x: x, z: z)
+                let separation = fish.position.y - bottom
+                let sx = x - 0.55 * separation, sz = z + 0.39 * separation
+                let floor = StillwaterWatershed.bedHeight(x: sx, z: sz)
+                let slopeX = (StillwaterWatershed.bedHeight(x: sx + 0.02, z: sz) - floor) / 0.02
+                let slopeZ = (StillwaterWatershed.bedHeight(x: sx, z: sz + 0.02) - floor) / 0.02
+                let shadow = swimmer.children[1]
+                shadow.position = [sx, floor + 0.011, sz]
+                shadow.orientation = simd_quatf(from: [0, 1, 0], to: simd_normalize([-slopeX, 1, -slopeZ]))
+                    * simd_quatf(angle: heading, axis: [0, 1, 0])
+                shadow.scale = .init(repeating: path.scale * (0.96 + 0.48 * separation))
+            }
 
             for fin in fish.children {
                 switch fin.name {
@@ -63,6 +88,35 @@ enum StillwaterKoi {
                 }
             }
         }
+    }
+
+    private static func softShadow() -> UnlitMaterial? {
+        let width = 64, height = 128
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        for row in 0..<height {
+            let z = (Float(row) + 0.5) * 2 / Float(height) - 1
+            let belly = 0.39 + 0.14 * cos(.pi * (z + 0.2))
+            for column in 0..<width {
+                let x = (Float(column) + 0.5) * 2 / Float(width) - 1
+                let radius = (x / belly) * (x / belly) + (z / 0.87) * (z / 0.87)
+                let opacity = min(1, max(0, 1 - radius))
+                rgba[(row * width + column) * 4 + 3] = UInt8(114 * opacity * opacity)
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData),
+              let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                                  bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent),
+              let texture = try? TextureResource.generate(from: image, options: .init(semantic: .color))
+        else { return nil }
+        var shadow = UnlitMaterial()
+        // Transparent texels must leave the gravel behind the projection visible.
+        if #available(visionOS 2, *) { shadow.writesDepth = false }
+        else { shadow.opacityThreshold = 0.008 }
+        shadow.color = .init(tint: .white, texture: .init(texture))
+        shadow.blending = .transparent(opacity: .init(floatLiteral: 1))
+        return shadow
     }
 
     private static func makeFish(_ variety: Int) -> Entity {

@@ -12,65 +12,34 @@ import WidgetKit
 struct IntentionWidgetProvider: TimelineProvider {
     typealias Entry = IntentionWidgetEntry
     
-    // App Group identifier for data sharing
-    private let appGroupIdentifier = "group.com.nathanfennel.Attunetion"
-    
-    func placeholder(in context: Context) -> IntentionWidgetEntry {
-        IntentionWidgetEntry.mock()
+    func placeholder(in context: Context) -> Entry { .mock() }
+
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
+        completion(context.isPreview ? .mock() : timeline(at: Date()).entries[0])
     }
-    
-    func getSnapshot(in context: Context, completion: @escaping (IntentionWidgetEntry) -> Void) {
-        if context.isPreview {
-            completion(IntentionWidgetEntry.mock())
-            return
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        completion(timeline(at: Date()))
+    }
+
+    private func timeline(at now: Date) -> Timeline<Entry> {
+        let data = WidgetDataService.shared
+        #if os(visionOS)
+        if let snapshot = data.stillwaterSnapshot() {
+            // Precompute the first rollover so a placed reminder can change even if
+            // WidgetKit defers the next extension launch beyond the local boundary.
+            let boundary = IntentionWidgetRecord.nextBoundary(in: snapshot.records, after: now)
+            let entries = [now, boundary].map { date in
+                let focus = snapshot.focus(at: date)
+                let intention = focus.map { IntentionData(id: $0.id, text: $0.text, scope: $0.scope,
+                    scopeDate: $0.scopeDate, quote: $0.quote, aiGenerated: $0.aiGenerated) }
+                return Entry(date: date, intention: intention, theme: nil)
+            }
+            return Timeline(entries: entries, policy: .after(boundary))
         }
-        completion(IntentionWidgetEntry(
-            date: Date(),
-            intention: getCurrentIntention(),
-            theme: getCurrentTheme()
-        ))
-    }
-    
-    func getTimeline(in context: Context, completion: @escaping (Timeline<IntentionWidgetEntry>) -> Void) {
-        // Read the current intention shared by the app.
-        let currentDate = Date()
-        let intention = getCurrentIntention()
-        let theme = getCurrentTheme()
-        
-        let entry = IntentionWidgetEntry(
-            date: currentDate,
-            intention: intention,
-            theme: theme
-        )
-        
-        // Calculate next update time
-        // Update at midnight for day intentions
-        // Update at start of week for week intentions
-        // Update at start of month for month intentions
-        let nextUpdate = calculateNextUpdateDate(for: intention)
-        
-        let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
-        completion(timeline)
-    }
-    
-    // MARK: - Private Helpers
-    
-    /// Get current intention from App Group
-    private func getCurrentIntention() -> IntentionData? {
-        WidgetDataService.shared.getCurrentIntentionData()
-    }
-    
-    /// Get current theme from App Group
-    private func getCurrentTheme() -> ThemeData? {
-        if let themeData = WidgetDataService.shared.getCurrentThemeData() {
-            return themeData
-        }
-        // Fallback to default theme if no theme set
-        return WidgetTheme.ocean
-    }
-    
-    /// Calculate the next date when the widget should update
-    private func calculateNextUpdateDate(for intention: IntentionData?) -> Date {
-        WidgetDataService.shared.nextBoundary(after: Date())
+        #endif
+        let entry = Entry(date: now, intention: data.getCurrentIntentionData(),
+                          theme: data.getCurrentThemeData() ?? WidgetTheme.ocean)
+        return Timeline(entries: [entry], policy: .after(data.nextBoundary(after: now)))
     }
 }

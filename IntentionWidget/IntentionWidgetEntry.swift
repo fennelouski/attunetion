@@ -64,7 +64,7 @@ struct IntentionData: Codable {
     static func mock() -> IntentionData {
         IntentionData(
             id: UUID(),
-            text: "Be present with family and focus on meaningful connections",
+            text: String(localized: "Be present with family and focus on meaningful connections"),
             scope: "day",
             scopeDate: Date(),
             quote: "Choose a focus, then make space for it.",

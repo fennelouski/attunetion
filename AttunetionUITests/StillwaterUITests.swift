@@ -1,4 +1,5 @@
 #if os(visionOS)
+import UIKit
 import XCTest
 
 @MainActor
@@ -88,6 +89,150 @@ final class StillwaterUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["stillwater-cue"].label, "Reposez-vous ici")
         app.buttons["stillwater-return"].tap()
         XCTAssertTrue(enter.waitForExistence(timeout: 20))
+    }
+
+    func testChosenIntentionReturnsToItsOriginAndPersistsUntilReset() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ATTUNETION_TEST_STORE"] = UUID().uuidString
+        app.launchEnvironment["ATTUNETION_TEST_LIBRARY"] = "1"
+        app.launch()
+
+        let current = "Practice mindful listening"
+        let chosen = "Make time for movement"
+        let homeFocus = app.staticTexts["stillwater-focus"]
+        let reminderFocus = app.staticTexts["stillwater-reminder-focus"]
+        let gardenFocus = app.staticTexts["stillwater-garden-focus"]
+        assertText(current, on: homeFocus)
+
+        app.buttons["stillwater-choose"].tap()
+        let choice = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "stillwater-choice-", chosen
+        )).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 10))
+        choice.tap()
+        assertText(chosen, on: homeFocus)
+
+        app.buttons["stillwater-open-reminder"].tap()
+        assertText(chosen, on: reminderFocus)
+        assertGone(homeFocus)
+
+        app.buttons["stillwater-reminder-enter"].tap()
+        assertText(chosen, on: gardenFocus)
+        assertGone(reminderFocus)
+        app.buttons["stillwater-return"].tap()
+        assertText(chosen, on: reminderFocus)
+        assertGone(gardenFocus)
+        XCTAssertFalse(homeFocus.exists)
+
+        app.buttons["stillwater-reminder-home"].tap()
+        assertText(chosen, on: homeFocus)
+        assertGone(reminderFocus)
+        // A new garden visit from home must reset the remembered return destination.
+        app.buttons["stillwater-enter"].tap()
+        assertText(chosen, on: gardenFocus)
+        app.buttons["stillwater-return"].tap()
+        assertText(chosen, on: homeFocus)
+        assertGone(gardenFocus)
+        XCTAssertFalse(reminderFocus.exists)
+
+        app.terminate()
+        app.launch()
+        assertText(chosen, on: homeFocus)
+        app.buttons["stillwater-choose"].tap()
+        app.buttons["stillwater-follow-current"].tap()
+        assertText(current, on: homeFocus)
+        app.buttons["stillwater-open-reminder"].tap()
+        assertText(current, on: reminderFocus)
+    }
+
+    func testFrenchEmptyGardenOpensTheRoomReminderDirectly() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ATTUNETION_TEST_STORE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
+        app.launch()
+
+        let homeFocus = app.staticTexts["stillwater-focus"]
+        let gardenFocus = app.staticTexts["stillwater-garden-focus"]
+        let reminderFocus = app.staticTexts["stillwater-reminder-focus"]
+        assertText("Un instant de calme", on: homeFocus)
+        XCTAssertEqual(app.buttons["stillwater-open-reminder"].label, "Ouvrir le rappel")
+        app.buttons["stillwater-enter"].tap()
+        assertText("Un instant de calme", on: gardenFocus)
+
+        let showReminder = app.buttons["stillwater-garden-reminder"]
+        XCTAssertEqual(showReminder.label, "Afficher le rappel")
+        showReminder.tap()
+        assertText("Définissez votre première intention", on: reminderFocus)
+        assertGone(gardenFocus)
+        XCTAssertFalse(homeFocus.exists)
+        XCTAssertEqual(app.buttons["stillwater-reminder-enter"].label, "Entrer dans le jardin")
+
+        let openApp = app.buttons["stillwater-reminder-home"]
+        XCTAssertEqual(openApp.label, "Ouvrir Attunetion")
+        openApp.tap()
+        assertText("Un instant de calme", on: homeFocus)
+        assertGone(reminderFocus)
+    }
+
+    func testWidgetLinkOpensTheChosenReminderWhileRunningAndAfterTermination() async throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["ATTUNETION_TEST_STORE"] = UUID().uuidString
+        app.launchEnvironment["ATTUNETION_TEST_LIBRARY"] = "1"
+        app.launch()
+
+        let chosen = "Make time for movement"
+        let homeFocus = app.staticTexts["stillwater-focus"]
+        let reminderFocus = app.staticTexts["stillwater-reminder-focus"]
+        assertText("Practice mindful listening", on: homeFocus)
+        app.buttons["stillwater-choose"].tap()
+        let week = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "stillwater-choice-", chosen
+        )).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 10))
+        week.tap()
+        assertText(chosen, on: homeFocus)
+
+        let widgetURL = try XCTUnwrap(URL(string: "dailyintentions://reminder"))
+        // XCUIApplication.open relaunches the target. Deliver the warm link from
+        // the runner through Launch Services so the original app handles it.
+        let delivery = expectation(description: "Launch Services delivered the widget link")
+        UIApplication.shared.open(widgetURL, options: [:]) { accepted in
+            XCTAssertTrue(accepted)
+            delivery.fulfill()
+        }
+        if !reminderFocus.waitForExistence(timeout: 2) {
+            let alerts = XCUIApplication(bundleIdentifier: "com.apple.RealityNotifications")
+            let open = alerts.buttons["Open"].firstMatch
+            XCTAssertTrue(open.waitForExistence(timeout: 8), alerts.debugDescription)
+            open.tap()
+        }
+        await fulfillment(of: [delivery], timeout: 10)
+        assertText(chosen, on: reminderFocus)
+        assertGone(homeFocus)
+        app.buttons["stillwater-reminder-home"].tap()
+        assertText(chosen, on: homeFocus)
+
+        app.terminate()
+        app.open(widgetURL)
+        assertText(chosen, on: reminderFocus)
+        assertGone(homeFocus)
+    }
+
+    private func assertText(_ expected: String, on element: XCUIElement,
+                            file: StaticString = #filePath, line: UInt = #line) {
+        let matches = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND label == %@", expected),
+            object: element
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [matches], timeout: 30), .completed,
+                       "Expected \(element) to display '\(expected)'.", file: file, line: line)
+    }
+
+    private func assertGone(_ element: XCUIElement,
+                            file: StaticString = #filePath, line: UInt = #line) {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed,
+                       "The previous scene still exposes \(element).", file: file, line: line)
     }
 }
 #endif

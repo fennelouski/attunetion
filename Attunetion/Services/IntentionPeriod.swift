@@ -62,10 +62,15 @@ struct IntentionWidgetRecord: Codable {
     let accentColor: String?
     let fontName: String?
 
+    var createdAt: Date? = nil
+
     static func current(from records: [Self], at date: Date, calendar: Calendar = .current) -> Self? {
         for scope in IntentionScope.allCases {
             if let record = records.filter({ $0.scope == scope.rawValue && scope.isCurrent($0.scopeDate, at: date, calendar: calendar) })
-                .max(by: { $0.scopeDate < $1.scopeDate }) { return record }
+                .max(by: { lhs, rhs in
+                    if lhs.scopeDate != rhs.scopeDate { return lhs.scopeDate < rhs.scopeDate }
+                    return (lhs.createdAt ?? .distantPast) < (rhs.createdAt ?? .distantPast)
+                }) { return record }
         }
         return nil
     }
@@ -77,5 +82,20 @@ struct IntentionWidgetRecord: Codable {
             return [period.start, period.end].filter { $0 > date }
         }
         return boundaries.min() ?? calendar.dateInterval(of: .day, for: date)?.end ?? date.addingTimeInterval(3600)
+    }
+}
+
+
+/// Published atomically so a wall widget cannot combine a new choice with an old library.
+struct StillwaterWidgetSnapshot: Codable {
+    static let key = "stillwaterWidgetSnapshotV1"
+    let selectedID: UUID?
+    let records: [IntentionWidgetRecord]
+
+    func focus(at date: Date, calendar: Calendar = .current) -> IntentionWidgetRecord? {
+        if let selectedID, let chosen = records.first(where: { $0.id == selectedID }) {
+            return chosen
+        }
+        return IntentionWidgetRecord.current(from: records, at: date, calendar: calendar)
     }
 }

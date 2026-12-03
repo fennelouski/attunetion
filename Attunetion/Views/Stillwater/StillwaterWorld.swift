@@ -22,7 +22,7 @@ enum StillwaterWorld {
         world.name = name
         let water = Entity()
         water.name = "Lake surface"
-        water.position.y = 0.10
+        water.position.y = StillwaterWatershed.waterLevel
         var surface = UnlitMaterial(color: UIColor(red: 0.086, green: 0.20, blue: 0.21, alpha: 1))
         // The landscape is a vision-idiom image inside Assets.car. Resolve the correct
         // rendition through the catalog before creating its color texture.
@@ -45,6 +45,7 @@ enum StillwaterWorld {
 
         let lanterns = StillwaterLanterns()
         world.addChild(lanterns.root)
+        world.addChild(StillwaterWatershed.makeShoal())
         let school = StillwaterKoi.make()
         world.addChild(school)
         world.addChild(StillwaterBanks.make())
