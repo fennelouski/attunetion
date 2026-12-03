@@ -17,14 +17,15 @@ final class StillwaterSession {
     }
 
     enum Phase { case closed, opening, open, closing }
-    // Value-based window presentation brings an existing reminder to the front.
+    // Each role presents one stable value, so repeated opens bring its window forward.
+    enum Home: String, Codable, Hashable { case intentions }
     enum Reminder: String, Codable, Hashable { case intention }
     enum RoomWindow {
         case home, reminder
 
         func open(using openWindow: OpenWindowAction) {
             switch self {
-            case .home: openWindow(id: StillwaterSession.windowID)
+            case .home: openWindow(id: StillwaterSession.windowID, value: Home.intentions)
             case .reminder: openWindow(id: StillwaterSession.reminderID, value: Reminder.intention)
             }
         }
@@ -43,43 +44,24 @@ final class StillwaterSession {
         }
     }
 
-    func showReminder(openWindow: OpenWindowAction, dismissWindow: DismissWindowAction) {
-        replaceWindow(with: .reminder, openWindow: openWindow, dismissWindow: dismissWindow)
-    }
-
-    func showHome(openWindow: OpenWindowAction, dismissWindow: DismissWindowAction) {
-        replaceWindow(with: .home, openWindow: openWindow, dismissWindow: dismissWindow)
-    }
-
-    private func replaceWindow(with target: RoomWindow, openWindow: OpenWindowAction, dismissWindow: DismissWindowAction) {
-        guard pendingWindow != target else { return }
-        finishTransition = { dismissWindow() }
+    func replaceWindow(with target: RoomWindow, openWindow: OpenWindowAction) {
         pendingWindow = target
         target.open(using: openWindow)
     }
 
-    func arrived(in window: RoomWindow) {
+    func arrived(in window: RoomWindow, dismissWindow: DismissWindowAction) {
         guard pendingWindow == window else { return }
-        // visionOS ignores a request to dismiss the last window while its replacement is opening.
         pendingWindow = nil
-        let close = finishTransition
+        // Dismiss every restored instance of the opposite group from the destination.
+        // A source-scoped dismiss can be stale after visionOS reactivates an existing window.
+        dismissWindow(id: window == .home ? Self.reminderID : Self.windowID)
+        let finish = finishTransition
         finishTransition = nil
-        close?()
+        finish?()
     }
 
-    func receivedLink(in target: RoomWindow, dismissWindow: DismissWindowAction) {
-        // The system can create the destination directly for a cold or warm widget link.
-        // Close the other surface only once this one is ready.
-        if pendingWindow == nil {
-            finishTransition = {
-                if target == .reminder {
-                    dismissWindow(id: Self.windowID)
-                } else {
-                    dismissWindow(id: Self.reminderID, value: Reminder.intention)
-                }
-            }
-            pendingWindow = target
-        }
+    func receivedLink(in target: RoomWindow) {
+        pendingWindow = target
     }
 
     func start(open: OpenImmersiveSpaceAction, dismissWindow: DismissWindowAction,
@@ -117,7 +99,6 @@ final class StillwaterSession {
         } else {
             // Keep a live scene until visionOS has presented the destination.
             finishTransition = {
-                source?.dismiss()
                 Task { await dismissSpace() }
             }
             pendingWindow = target
@@ -145,10 +126,10 @@ struct StillwaterRoomLinks: ViewModifier {
         content
             .handlesExternalEvents(
                 preferring: window == .reminder ? ["dailyintentions://reminder"] : ["dailyintentions://intention", "dailyintentions://new"],
-                allowing: ["*"]
+                allowing: window == .reminder ? ["dailyintentions://reminder"] : ["dailyintentions://intention", "dailyintentions://new"]
             )
             .onChange(of: session.pendingWindow == window && scenePhase == .active, initial: true) { _, ready in
-                if ready { session.arrived(in: window) }
+                if ready { session.arrived(in: window, dismissWindow: dismissWindow) }
             }
             .onOpenURL { url in
                 let target: StillwaterSession.RoomWindow
@@ -167,12 +148,10 @@ struct StillwaterRoomLinks: ViewModifier {
                                             fromRoom: (window, dismissWindow))
                     }
                 } else if window == target {
-                    session.receivedLink(in: target, dismissWindow: dismissWindow)
+                    session.receivedLink(in: target)
+                    if scenePhase == .active { session.arrived(in: window, dismissWindow: dismissWindow) }
                 } else {
-                    switch target {
-                    case .home: session.showHome(openWindow: openWindow, dismissWindow: dismissWindow)
-                    case .reminder: session.showReminder(openWindow: openWindow, dismissWindow: dismissWindow)
-                    }
+                    session.replaceWindow(with: target, openWindow: openWindow)
                 }
             }
     }

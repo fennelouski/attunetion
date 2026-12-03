@@ -121,7 +121,7 @@ private struct StillwaterHomeContent: View {
                                 Task { await session.start(open: openImmersiveSpace, dismissWindow: dismissWindow) }
                             },
                             openReminder: {
-                                session.showReminder(openWindow: openWindow, dismissWindow: dismissWindow)
+                                session.replaceWindow(with: .reminder, openWindow: openWindow)
                             }
                         )
                         .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : max(310, geometry.size.width * 0.60),

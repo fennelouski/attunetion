@@ -219,7 +219,7 @@ struct StillwaterReminder: View {
 
     private var homeButton: some View {
         Button("Open Attunetion", systemImage: "house") {
-            session.showHome(openWindow: openWindow, dismissWindow: dismissWindow)
+            session.replaceWindow(with: .home, openWindow: openWindow)
         }
         .buttonStyle(.bordered)
         .disabled(session.phase != .closed)

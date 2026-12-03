@@ -128,8 +128,10 @@ struct AttunetionApp: App {
 
     var body: some Scene {
         #if os(visionOS)
-        WindowGroup(id: StillwaterSession.windowID) {
+        WindowGroup(id: StillwaterSession.windowID, for: StillwaterSession.Home.self) { _ in
             mainContent
+        } defaultValue: {
+            .intentions
         }
         .defaultSize(width: 1000, height: 660)
         .modelContainer(sharedModelContainer)
