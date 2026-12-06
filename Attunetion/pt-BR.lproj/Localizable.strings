@@ -632,3 +632,22 @@
 /* Intention details */
 "Created" = "Criada em";
 "Updated" = "Atualizada em";
+
+/* Widget Setup Guide */
+"Add a Widget" = "Adicionar um widget";
+"Home Screen" = "Tela de Início";
+"Lock Screen" = "Tela Bloqueada";
+"Open the gallery" = "Abra a galeria";
+"Find your widget" = "Encontre o widget";
+"Put it in place" = "Posicione o widget";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "Toque e segure uma área vazia da Tela de Início até os apps começarem a tremer. Toque em “Editar” e depois em “Adicionar Widget”.";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "Toque e segure uma área vazia da Tela de Início até os apps começarem a tremer. Toque no botão de mais no canto superior esquerdo.";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "Toque e segure a Tela Bloqueada. Toque em “Personalizar”, escolha a Tela Bloqueada e toque em “Adicionar Widgets”.";
+"Control-click the desktop and choose Edit Widgets." = "Clique na mesa com a tecla Control pressionada e escolha “Editar Widgets”.";
+"Choose %@ in the widget gallery and look for %@." = "Na galeria de widgets, selecione %@ e procure por “%@”.";
+"Pick a size, tap Add Widget, then tap Done." = "Escolha um tamanho, toque em “Adicionar Widget” e depois em “OK”.";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "Toque no widget ou arraste-o para a área de widgets. Feche o seletor e toque em “OK”.";
+"Drag the size you want onto the desktop, then click Done." = "Arraste o widget do tamanho desejado para a mesa e clique em “OK”.";
+
+"Your goals" = "Seus objetivos";
+"Please try again." = "Tente novamente.";

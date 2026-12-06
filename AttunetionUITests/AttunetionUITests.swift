@@ -102,7 +102,12 @@ final class AttunetionUITests: XCTestCase {
         XCTAssertTrue(containsValue("Show appreciation to someone I care about"))
         app.buttons["Continue"].tap()
         let seasonalIdeas = app.buttons["Quick ideas"].firstMatch
-        for _ in 0..<5 where !seasonalIdeas.isHittable { app.swipeUp() }
+        #if os(visionOS)
+        let guideContent = app.scrollViews.firstMatch
+        #else
+        let guideContent = app
+        #endif
+        for _ in 0..<5 where !seasonalIdeas.isHittable { guideContent.swipeUp() }
         seasonalIdeas.tap()
         app.buttons["Build a routine I can sustain"].tap()
         XCTAssertTrue(containsValue("Build a routine I can sustain"))
@@ -170,6 +175,36 @@ final class AttunetionUITests: XCTestCase {
     }
 
     #if os(iOS)
+    @MainActor
+    func testWidgetGuideInSettings() throws {
+        let app = isolatedApp(populateLibrary: true)
+        app.launch()
+
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
+        settings.tap()
+        let help = app.buttons["settings.section.aboutHelp"]
+        XCTAssertTrue(help.waitForExistence(timeout: 5), app.debugDescription)
+        help.tap()
+        let guide = app.buttons["settings.widget-setup"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 5), app.debugDescription)
+        if !guide.isHittable { app.swipeUp() }
+        guide.tap()
+
+        XCTAssertTrue(app.staticTexts["Keep your intention in view"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Touch and hold an empty spot")).firstMatch.exists)
+
+        app.buttons["widget-setup.step.2"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label ENDSWITH %@", "Daily Intention.")).firstMatch.exists)
+        app.buttons["widget-setup.step.3"].tap()
+        XCTAssertTrue(app.staticTexts["Pick a size, tap Add Widget, then tap Done."].exists)
+
+        app.buttons["Lock Screen"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Touch and hold the Lock Screen.")).firstMatch.exists)
+        app.buttons["widget-setup.step.3"].tap()
+        XCTAssertTrue(app.staticTexts["Tap the widget or drag it into the widget area. Close the picker, then tap Done."].exists)
+    }
+
     @MainActor
     func testFrenchIntentionDetailsUseLocalizedLabels() throws {
         let app = isolatedApp()

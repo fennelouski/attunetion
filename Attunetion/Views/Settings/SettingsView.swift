@@ -566,6 +566,15 @@ struct SettingsView: View {
                         .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                 }
             }
+            #if os(iOS) || os(macOS)
+            NavigationLink {
+                WidgetSetupGuideView()
+            } label: {
+                Label("Add a Widget", systemImage: "rectangle.badge.plus")
+                    .foregroundStyle(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
+            }
+            .accessibilityIdentifier("settings.widget-setup")
+            #endif
         } header: {
             Text(String(localized: "Help"))
         } footer: {

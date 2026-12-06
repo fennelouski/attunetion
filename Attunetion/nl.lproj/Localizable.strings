@@ -630,3 +630,22 @@
 /* Intention details */
 "Created" = "Aangemaakt op";
 "Updated" = "Bijgewerkt op";
+
+/* Widget Setup Guide */
+"Add a Widget" = "Een widget toevoegen";
+"Home Screen" = "Beginscherm";
+"Lock Screen" = "Toegangsscherm";
+"Open the gallery" = "Open de widgetgalerie";
+"Find your widget" = "Zoek je widget";
+"Put it in place" = "Plaats je widget";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "Houd een lege plek op het beginscherm ingedrukt tot de apps bewegen. Tik op ‘Wijzig’ en daarna op ‘Voeg widget toe’.";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "Houd een lege plek op het beginscherm ingedrukt tot de apps bewegen. Tik linksboven op de plusknop.";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "Houd het toegangsscherm ingedrukt. Tik op ‘Pas aan’, kies het toegangsscherm en tik op ‘Voeg widgets toe’.";
+"Control-click the desktop and choose Edit Widgets." = "Klik met de Control-toets ingedrukt op het bureaublad en kies ‘Wijzig widgets’.";
+"Choose %@ in the widget gallery and look for %@." = "Kies %@ in de widgetgalerie en zoek naar ‘%@’.";
+"Pick a size, tap Add Widget, then tap Done." = "Kies een formaat, tik op ‘Voeg widget toe’ en daarna op ‘Gereed’.";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "Tik op de widget of sleep deze naar het widgetgedeelte. Sluit de kiezer en tik op ‘Gereed’.";
+"Drag the size you want onto the desktop, then click Done." = "Sleep de widget in het gewenste formaat naar het bureaublad en klik op ‘Gereed’.";
+
+"Your goals" = "Je doelen";
+"Please try again." = "Probeer het opnieuw.";

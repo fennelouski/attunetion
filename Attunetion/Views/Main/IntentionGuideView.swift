@@ -19,6 +19,8 @@ struct IntentionGuideView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
+    #if os(iOS) || os(macOS)
     @State private var isShortContent = false
     #endif
     @EnvironmentObject var themeManager: AppThemeManager
@@ -54,7 +56,6 @@ struct IntentionGuideView: View {
     @State private var showingPackPreview: IntentionPack? = nil
     @State private var saveError: String?
     @State private var generatedScopes: Set<IntentionScope> = []
-    @ObservedObject private var backendHealth = BackendHealthManager.shared
     
     // Optional callback when intentions are created through the guide
     var onIntentionsCreated: (() -> Void)? = nil
@@ -155,6 +156,8 @@ struct IntentionGuideView: View {
     private var isShortViewport: Bool {
         #if os(iOS)
         verticalSizeClass == .compact || isShortContent
+        #elseif os(macOS)
+        isShortContent
         #else
         false
         #endif
@@ -293,10 +296,8 @@ struct IntentionGuideView: View {
                                                     fillEmptyDrafts(month: pack.monthly, week: pack.weekly, day: pack.daily)
                                                 }
                                             }
-                                            if backendHealth.isBackendAvailable {
-                                                Button(String(localized: "Generate Personalized Intentions")) {
-                                                    showingAIGenerator = true
-                                                }
+                                            Button("Generate Personalized Intentions") {
+                                                showingAIGenerator = true
                                             }
                                         } label: {
                                             Label(String(localized: "Need Some Ideas?"), systemImage: "lightbulb")
@@ -461,11 +462,9 @@ struct IntentionGuideView: View {
                         )
                         .padding(.bottom, 16)
                     }
-                    #if os(macOS)
-                    .padding(.bottom, 20)
-                    #endif
                 }
                 #if os(macOS)
+                .padding(.bottom, 20)
                 .frame(maxWidth: 1000)
                 #else
                 .frame(maxWidth: .infinity)
@@ -488,6 +487,8 @@ struct IntentionGuideView: View {
                                 )
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Close"))
+                        .keyboardShortcut(.cancelAction)
                         .padding(.leading, 20)
                         .padding(.top, 20)
                         Spacer()
@@ -498,6 +499,7 @@ struct IntentionGuideView: View {
             }
             #if os(macOS)
             .toolbar(.hidden, for: .automatic)
+            .onGeometryChange(for: Bool.self) { $0.size.height < 430 } action: { isShortContent = $0 }
             #else
             .navigationTitle(String(localized: "Getting Started"))
             .navigationBarTitleDisplayMode(.inline)
@@ -518,12 +520,11 @@ struct IntentionGuideView: View {
             }
             .sheet(isPresented: $showingAIGenerator) {
                 AIIntentionGeneratorView(
-                    onComplete: { monthly, weekly, daily in
-                        fillEmptyDrafts(month: monthly, week: weekly, day: daily, generated: true)
+                    themeManager: themeManager,
+                    onUsePlan: { plan in
+                        fillEmptyDrafts(month: plan.monthly.text, week: plan.weekly.text, day: plan.daily.text, generated: true)
                         selectedIntentionPack = nil
-                        showingAIGenerator = false
-                    },
-                    themeManager: themeManager
+                    }
                 )
             }
             .alert("Could Not Save Intentions", isPresented: Binding(
@@ -601,6 +602,9 @@ struct IntentionGuideView: View {
                 }
             }
         }
+        #if os(macOS)
+        .frame(minWidth: 360, idealWidth: 620, minHeight: 330, idealHeight: 600)
+        #endif
     }
     
     private func handleContinue() {
@@ -1594,29 +1598,26 @@ struct CompletionStepContent: View {
                         }
                     }
                     
-                    // AI option - only show if backend is available
-                    if BackendHealthManager.shared.isBackendAvailable {
-                        Button(action: {
-                            showingAIGenerator = true
-                            #if os(iOS)
-                            HapticFeedback.medium()
-                            #endif
-                        }) {
-                            HStack {
-                                Image(systemName: "target")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .symbolEffect(.variableColor.iterative, options: .repeating.speed(0.5))
-                                    .symbolEffect(.pulse, options: .repeating.speed(0.5))
-                                Text(String(localized: "Or tell us about yourself and we'll create custom intentions"))
-                                    .font(.system(size: 15, weight: .medium, design: .default))
-                            }
-                            .frame(maxWidth: .infinity)
+                    Button(action: {
+                        showingAIGenerator = true
+                        #if os(iOS)
+                        HapticFeedback.medium()
+                        #endif
+                    }) {
+                        HStack {
+                            Image(systemName: "target")
+                                .font(.system(size: 16, weight: .medium))
+                                .symbolEffect(.variableColor.iterative, options: .repeating.speed(0.5))
+                                .symbolEffect(.pulse, options: .repeating.speed(0.5))
+                            Text(String(localized: "Or tell us about yourself and we'll create custom intentions"))
+                                .font(.system(size: 15, weight: .medium, design: .default))
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.regular)
-                        .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                        .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
+                        .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.regular)
+                    .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
+                    .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
                 }
             }
         }
@@ -1733,155 +1734,6 @@ struct IntentionSummaryCard: View {
                         : Color.white.opacity(0.6)
                 )
         )
-    }
-}
-
-struct AIIntentionGeneratorView: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.colorScheme) var colorScheme
-    
-    let onComplete: (String, String, String) -> Void
-    
-    @State private var userInfo: String = ""
-    @State private var isGenerating = false
-    @State private var showingConsent = false
-    @State private var showingError = false
-    @State private var errorMessage = ""
-    @State private var generationTask: Task<Void, Never>?
-    @ObservedObject var themeManager: AppThemeManager
-    
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                AppBackground(themeManager: themeManager)
-                
-                FadedScrollView(themeManager: themeManager) {
-                    VStack(spacing: 24) {
-                        Image(systemName: "target")
-                            .font(.system(size: 48, weight: .ultraLight))
-                            .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                            .symbolEffect(.variableColor.iterative, options: .repeating.speed(0.5))
-                            .symbolEffect(.pulse, options: .repeating.speed(0.5))
-                        
-                        Text(String(localized: "Generate Personalized Intentions"))
-                            .font(.system(size: 24, weight: .light, design: .default))
-                            .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                        
-                        Text(String(localized: "Tell us a bit about yourself, your goals, or what you'd like to focus on, and we'll create personalized intentions for you."))
-                            .font(.system(size: 16, weight: .regular, design: .default))
-                            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                            .multilineTextAlignment(.center)
-                            .lineSpacing(4)
-                        
-                        Group {
-                            #if os(watchOS)
-                            TextField("Your goals", text: $userInfo)
-                            #else
-                            TextEditor(text: $userInfo)
-                                .frame(minHeight: 120)
-                            #endif
-                        }
-                            .padding(8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(
-                                        colorScheme == .dark
-                                            ? themeManager.currentTheme.darkSecondaryButtonBackground.toSwiftUIColor().opacity(0.4)
-                                            : Color.white.opacity(0.6)
-                                    )
-                            )
-                            #if !os(watchOS)
-                            .overlay(
-                                Group {
-                                    if userInfo.isEmpty {
-                                        Text(String(localized: "e.g., I want to focus on health, build better relationships, and advance in my career..."))
-                                            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                                            .padding(.top, 16)
-                                            .padding(.leading, 12)
-                                            .allowsHitTesting(false)
-                                    }
-                                },
-                                alignment: .topLeading
-                            )
-                            #endif
-                        
-                        if isGenerating {
-                            ProgressView()
-                                .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                        } else {
-                            PrimaryButton(LocalizedStringKey("Generate Intentions"), themeManager: themeManager) {
-                                generateIntentions()
-                            }
-                            .disabled(userInfo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-                    }
-                    .padding(40)
-                }
-            }
-            .sheet(isPresented: $showingConsent) {
-                LegalConsentView(onAccept: {
-                    do {
-                        try ConsentManager.shared.acceptTerms(modelContext: modelContext)
-                        generateIntentions()
-                    } catch {
-                        errorMessage = error.localizedDescription
-                        showingError = true
-                    }
-                }, onDecline: {})
-            }
-            .alert("Could Not Generate Intentions", isPresented: $showingError) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(errorMessage)
-            }
-            .onDisappear { generationTask?.cancel() }
-            .navigationTitle(String(localized: "AI Generator"))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") {
-                        dismiss()
-                    }
-                    .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                }
-            }
-        }
-    }
-    
-    private func generateIntentions() {
-        guard !isGenerating else { return }
-        guard ConsentManager.shared.hasAcceptedTerms(modelContext: modelContext) else {
-            showingConsent = true
-            return
-        }
-        isGenerating = true
-        generationTask = Task { @MainActor in
-            defer { isGenerating = false }
-            do {
-                let response = try await APIClient.shared.generateWeeklyIntentions(
-                    userInfo: userInfo.trimmingCharacters(in: .whitespacesAndNewlines),
-                    weekStartDate: Date(),
-                    modelContext: modelContext
-                )
-                try Task.checkCancellation()
-                try ConsentManager.shared.requireConsent(modelContext: modelContext)
-                guard let month = response.intentions.first(where: { $0.scope == "month" }),
-                      let week = response.intentions.first(where: { $0.scope == "week" }),
-                      let day = response.intentions.first(where: { $0.scope == "day" }),
-                      [month.text, week.text, day.text].allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
-                    throw APIClient.APIError.invalidResponse
-                }
-                onComplete(month.text, week.text, day.text)
-                dismiss()
-            } catch {
-                guard !Task.isCancelled else { return }
-                errorMessage = error.localizedDescription
-                showingError = true
-            }
-        }
     }
 }
 

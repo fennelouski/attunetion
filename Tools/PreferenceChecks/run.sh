@@ -21,7 +21,7 @@ def method(source, name):
 
 settings = Path('Attunetion/Views/Settings/SettingsView.swift').read_text()
 new = Path('Attunetion/Views/Main/NewIntentionView.swift').read_text()
-start = new.index('        let newIntention = Intention(')
+start = new.index('        #if os(macOS)\n        let aiGenerated =')
 end = new.index('\n        \n        do {', start)
 creation = new[start:end] + '\n        return newIntention\n'
 start = settings.index('@MainActor\nenum LocalUserDataDeletion {')
@@ -45,6 +45,7 @@ import SwiftData
     var hasLoadedAppearanceDefaults = false
     var selectedTheme: IntentionTheme?
     var selectedFont: String?
+    var usedSuggestion = false
     init(_ context: ModelContext) { modelContext = context }
 ''' + method(new, 'loadAppearanceDefaults') + '''
     func makeIntention() -> Intention {

@@ -1,7 +1,11 @@
-#if os(visionOS)
+#if os(visionOS) || os(macOS)
 import AVFAudio
 import Observation
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 
 /// The user's sound choice survives a temporary scene or system interruption.
 @MainActor
@@ -39,6 +43,7 @@ final class StillwaterSound {
         stop(fading: false)
     }
 
+    #if os(visionOS)
     func handleInterruption(_ notification: Notification) {
         guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               let phase = AVAudioSession.InterruptionType(rawValue: raw) else { return }
@@ -59,6 +64,7 @@ final class StillwaterSound {
             break
         }
     }
+    #endif
 
     private func startIfReady() {
         guard enabled, sceneActive, !interrupted, playRequest == nil else { return }
@@ -118,7 +124,9 @@ private actor LakeAudioOutput {
     func play(for id: UUID, stillWanted: @MainActor @Sendable () -> Bool) async -> Bool {
         if owner != id {
             if owner == nil {
+                #if os(visionOS)
                 guard await changeActivation(true) else { return false }
+                #endif
             } else {
                 player?.stop()
                 player = nil
@@ -153,10 +161,13 @@ private actor LakeAudioOutput {
         guard owner == id else { return }
         player?.stop()
         player = nil
+        #if os(visionOS)
         _ = await changeActivation(false)
+        #endif
         owner = nil
     }
 
+    #if os(visionOS)
     /// Session configuration can block while the system negotiates an audio route.
     private func changeActivation(_ active: Bool) async -> Bool {
         let session = AVAudioSession.sharedInstance()
@@ -178,5 +189,6 @@ private actor LakeAudioOutput {
             return false
         }
     }
+    #endif
 }
 #endif

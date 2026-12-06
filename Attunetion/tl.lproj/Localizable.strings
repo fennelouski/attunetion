@@ -630,3 +630,22 @@
 /* Intention details */
 "Created" = "Ginawa noong";
 "Updated" = "Binago noong";
+
+/* Widget Setup Guide */
+"Add a Widget" = "Magdagdag ng widget";
+"Home Screen" = "Home Screen";
+"Lock Screen" = "Lock Screen";
+"Open the gallery" = "Buksan ang gallery";
+"Find your widget" = "Hanapin ang widget";
+"Put it in place" = "Ilagay ang widget";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "Pindutin nang matagal ang bakanteng bahagi ng Home Screen hanggang gumalaw ang mga app. I-tap ang Edit, tapos ang Add Widget.";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "Pindutin nang matagal ang bakanteng bahagi ng Home Screen hanggang gumalaw ang mga app. I-tap ang plus button sa kaliwang itaas.";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "Pindutin nang matagal ang Lock Screen. I-tap ang Customize, piliin ang Lock Screen, tapos i-tap ang Add Widgets.";
+"Control-click the desktop and choose Edit Widgets." = "Pindutin ang Control habang kini-click ang desktop at piliin ang Edit Widgets.";
+"Choose %@ in the widget gallery and look for %@." = "Piliin ang %@ sa widget gallery at hanapin ang “%@”.";
+"Pick a size, tap Add Widget, then tap Done." = "Pumili ng laki, i-tap ang Add Widget, tapos ang Done.";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "I-tap ang widget o i-drag ito sa lugar ng mga widget. Isara ang pagpipilian at i-tap ang Done.";
+"Drag the size you want onto the desktop, then click Done." = "I-drag ang widget na may gustong laki sa desktop, tapos i-click ang Done.";
+
+"Your goals" = "Mga layunin mo";
+"Please try again." = "Pakisubukang muli.";

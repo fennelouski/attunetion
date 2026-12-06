@@ -23,7 +23,7 @@ struct AttunetionApp: App {
     #endif
 
     private static var testStoreID: UUID? {
-        #if DEBUG && targetEnvironment(simulator)
+        #if DEBUG && (targetEnvironment(simulator) || os(macOS))
         ProcessInfo.processInfo.environment["ATTUNETION_TEST_STORE"].flatMap(UUID.init(uuidString:))
         #else
         nil
@@ -50,7 +50,7 @@ struct AttunetionApp: App {
             )
         }
 
-        #if DEBUG && targetEnvironment(simulator)
+        #if DEBUG && (targetEnvironment(simulator) || os(macOS))
         if let testStoreID = Self.testStoreID {
             let url = URL.cachesDirectory.appending(path: "Attunetion-\(testStoreID.uuidString).store")
             let container = try! makeContainer(config: ModelConfiguration(url: url, cloudKitDatabase: .none))
@@ -162,8 +162,15 @@ struct AttunetionApp: App {
         #else
         WindowGroup {
             mainContent
+                #if os(macOS)
+                .frame(minWidth: 360, minHeight: 250)
+                #endif
         }
         .modelContainer(sharedModelContainer)
+        #if os(macOS)
+        .defaultSize(width: 940, height: 650)
+        .windowResizability(.contentMinSize)
+        #endif
         #endif
     }
 
@@ -174,14 +181,14 @@ struct AttunetionApp: App {
             .environmentObject(BackendHealthManager.shared)
             #if os(visionOS)
             .environment(stillwater)
-            #elseif os(watchOS) || os(macOS)
+            #elseif os(watchOS)
             .sheet(isPresented: $showOnboarding) {
                 OnboardingContainerView {
                     showOnboarding = false
                     onboardingCompletionID = UUID()
                 }
             }
-            #else
+            #elseif !os(macOS)
             .fullScreenCover(isPresented: $showOnboarding) {
                 OnboardingContainerView {
                     showOnboarding = false
@@ -193,9 +200,7 @@ struct AttunetionApp: App {
                 #if os(visionOS)
                 OnboardingManager.shared.setModelContext(sharedModelContainer.mainContext)
                 #elseif os(macOS)
-                // On macOS, automatically mark onboarding as completed
-                // Users can access help via the "How to create good intentions" button
-                if !OnboardingManager.shared.hasCompletedOnboarding {
+                if Self.testStoreID == nil && !OnboardingManager.shared.hasCompletedOnboarding {
                     OnboardingManager.shared.setModelContext(sharedModelContainer.mainContext)
                     OnboardingManager.shared.completeOnboarding()
                 }

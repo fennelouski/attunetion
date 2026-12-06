@@ -614,3 +614,22 @@
 /* Intention details */
 "Created" = "Erstellt am";
 "Updated" = "Aktualisiert am";
+
+/* Widget Setup Guide */
+"Add a Widget" = "Widget hinzufügen";
+"Home Screen" = "Home-Bildschirm";
+"Lock Screen" = "Sperrbildschirm";
+"Open the gallery" = "Widget-Galerie öffnen";
+"Find your widget" = "Widget finden";
+"Put it in place" = "Widget platzieren";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "Halte eine freie Stelle auf dem Home-Bildschirm gedrückt, bis die Apps wackeln. Tippe auf „Bearbeiten“ und dann auf „Widget hinzufügen“.";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "Halte eine freie Stelle auf dem Home-Bildschirm gedrückt, bis die Apps wackeln. Tippe oben links auf die Plustaste.";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "Halte den Sperrbildschirm gedrückt. Tippe auf „Anpassen“, wähle „Sperrbildschirm“ und tippe dann auf „Widgets hinzufügen“.";
+"Control-click the desktop and choose Edit Widgets." = "Klicke bei gedrückter Ctrl-Taste auf den Schreibtisch und wähle „Widgets bearbeiten“.";
+"Choose %@ in the widget gallery and look for %@." = "Wähle %@ in der Widget-Galerie und suche nach „%@“.";
+"Pick a size, tap Add Widget, then tap Done." = "Wähle eine Größe und tippe auf „Widget hinzufügen“ und dann auf „Fertig“.";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "Tippe auf das Widget oder ziehe es in den Widget-Bereich. Schließe die Auswahl und tippe auf „Fertig“.";
+"Drag the size you want onto the desktop, then click Done." = "Ziehe das Widget in der gewünschten Größe auf den Schreibtisch und klicke auf „Fertig“.";
+
+"Your goals" = "Deine Ziele";
+"Please try again." = "Bitte versuche es erneut.";

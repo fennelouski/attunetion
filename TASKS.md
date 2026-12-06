@@ -13,7 +13,8 @@
 - [ ] Exercise the shipping build on the supported device families. Record notification delivery and tap, widget refresh and deep linking, VoiceOver and large text, Duo posture changes, and physical Vision Pro interaction. Verify that AI consent, revocation and re-enabling work independently on each device.
 - [x] Check Apple’s response to the nine answers about guidelines 4.3 and 4.2.6. On December 2, Apple asked to review the latest iOS build.
 - [x] Resubmit iOS 1.0.1 (15). On December 2 at 12:38 CET, App Store Connect confirmed Waiting for Review with manual release.
-- [ ] When ready to submit macOS and visionOS, select each verified candidate. Confirm review contact, privacy and age disclosures, license, availability excluding mainland China, and final localized copy and rendered screenshots. Record Apple’s submission status for each platform.
+- [x] Submit visionOS 1.0.1 (16). On December 5 at 10:44 CET, App Store Connect confirmed Waiting for Review with manual release.
+- [x] Submit macOS 1.0.1 (17). On December 5 at 10:57 CET, App Store Connect confirmed Waiting for Review with manual release.
 - [ ] Once a storefront listing is public, publish the marketing page’s download links through the website deployment process and verify the links on mobile and desktop.
 
 Release history and supporting evidence are in the [release audit](Release/README.md).

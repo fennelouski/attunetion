@@ -7,9 +7,6 @@
 
 import SwiftUI
 import SwiftData
-#if os(macOS)
-import AppKit
-#endif
 
 struct IntentionsListView: View {
     @Environment(\.modelContext) private var modelContext
@@ -24,15 +21,30 @@ struct IntentionsListView: View {
     @Query(sort: \Intention.id) private var storedIntentions: [Intention]
     @Binding var pendingURL: URL?
     @State private var viewModel: IntentionsViewModel!
-    @State private var showingNewIntention = false
+    @State private var creation: IntentionCreation?
     @State private var navigationPath: [UUID] = []
     @State private var showingMissingIntention = false
     @State private var showingGuide = false
+    #if os(macOS)
+    @State private var showingFocus = false
+    @State private var showingCompactLibrary = false
+    @State private var focusedIntentionID: UUID?
+    @State private var showingFocusChooser = false
+    #endif
     #if DEBUG && targetEnvironment(simulator)
     @State private var openedTestScene = false
     #endif
     @State private var isSearchBarVisible = false
     @AppStorage("intentionListStyle") private var intentionListStyle: IntentionListStyle = .cards
+
+    private enum IntentionCreation: String, Identifiable {
+        case manual
+        #if os(macOS)
+        case personalized
+        #endif
+
+        var id: String { rawValue }
+    }
     
     init(pendingURL: Binding<URL?> = .constant(nil)) {
         self._pendingURL = pendingURL
@@ -129,7 +141,24 @@ struct IntentionsListView: View {
     }
     
     var body: some View {
-        Group {
+        #if os(macOS)
+        GeometryReader { geometry in
+            let isCompact = geometry.size.width < 540 || geometry.size.height < 350
+            navigation(isCompact: isCompact)
+                .onChange(of: isCompact) { _, compact in
+                    if !compact { showingCompactLibrary = false }
+                }
+        }
+        #else
+        navigation(isCompact: false)
+        #endif
+    }
+
+    private func navigation(isCompact: Bool) -> some View {
+        #if os(macOS)
+        let showsFocus = showingFocus || (isCompact && !showingCompactLibrary)
+        #endif
+        return Group {
             if viewModel != nil {
                 NavigationStack(path: $navigationPath) {
                     ZStack {
@@ -137,29 +166,23 @@ struct IntentionsListView: View {
                         AppBackground(themeManager: themeManager)
                             .ignoresSafeArea()
                         
-                        GeometryReader { geometry in
-                            let fold = verticalFold(in: geometry)
-                            let margins = foldMargins(for: fold, width: geometry.size.width)
-                            VStack(spacing: 0) {
-                                controls
-                                    .padding(.leading, margins.leading)
-                                    .padding(.trailing, margins.trailing)
-
-                                if storedIntentions.isEmpty {
-                                    emptyLibrary
-                                        .padding(.leading, margins.leading)
-                                        .padding(.trailing, margins.trailing)
-                                } else if viewModel.filteredIntentions.isEmpty {
-                                    ContentUnavailableView.search(text: viewModel.searchQuery)
-                                        .padding(.leading, margins.leading)
-                                        .padding(.trailing, margins.trailing)
-                                } else {
-                                    intentionFeed
-                                }
-                            }
+                        #if os(macOS)
+                        if showsFocus {
+                            MacIntentionFocusView(
+                                intention: storedIntentions.first { $0.id == focusedIntentionID } ?? viewModel.currentIntention,
+                                hasIntentions: !storedIntentions.isEmpty,
+                                isCompact: isCompact,
+                                openLibrary: { openLibrary(isCompact: isCompact) },
+                                createIntention: { creation = .manual },
+                                chooseIntention: { showingFocusChooser = true },
+                                suggestIntention: presentSuggestions
+                            )
+                        } else {
+                            library
                         }
-                        .frame(maxWidth: 960)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        #else
+                        library
+                        #endif
                     }
                     .navigationTitle(String(localized: "Attunetion"))
                     #if os(iOS)
@@ -174,6 +197,13 @@ struct IntentionsListView: View {
                         if shouldShowSearchButton {
                             ToolbarItem(placement: .automatic) {
                                 Button("Search Intentions", systemImage: "magnifyingglass") {
+                                    #if os(macOS)
+                                    if showsFocus {
+                                        openLibrary(isCompact: isCompact)
+                                        isSearchBarVisible = true
+                                        return
+                                    }
+                                    #endif
                                     animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
                                         isSearchBarVisible.toggle()
                                         if !isSearchBarVisible { viewModel.searchQuery = "" }
@@ -184,12 +214,38 @@ struct IntentionsListView: View {
                             }
                         }
 
+                        #if os(macOS)
+                        if !showsFocus {
+                            ToolbarItem(placement: .automatic) {
+                                Button("Generate Personalized Intentions", systemImage: "sparkles", action: presentSuggestions)
+                                    .labelStyle(.iconOnly)
+                                    .help(Text("Generate Personalized Intentions"))
+                                    .accessibilityIdentifier("personalized-intentions")
+                            }
+
+                            ToolbarItem(placement: .automatic) {
+                                Button {
+                                    showFocus()
+                                } label: {
+                                    Label {
+                                        Text("Focus View", tableName: "Stillwater")
+                                    } icon: {
+                                        Image(systemName: "moon.stars")
+                                    }
+                                }
+                                .labelStyle(.iconOnly)
+                                .help(Text("Focus View", tableName: "Stillwater"))
+                                .accessibilityIdentifier("mac-intention-focus")
+                            }
+                        }
+                        #endif
+
                         ToolbarItem(placement: .primaryAction) {
                             Button("New Intention", systemImage: "plus") {
                                 #if os(iOS)
                                 HapticFeedback.medium()
                                 #endif
-                                showingNewIntention = true
+                                creation = .manual
                             }
                             .labelStyle(.iconOnly)
                             .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
@@ -203,12 +259,28 @@ struct IntentionsListView: View {
                             .labelStyle(.iconOnly)
                         }
                     }
-                    .sheet(isPresented: $showingNewIntention) {
+                    .sheet(item: $creation) { route in
+                        #if os(macOS)
+                        MacIntentionCreationView(viewModel: viewModel, startsWithSuggestions: route == .personalized)
+                        #else
                         NewIntentionView(viewModel: viewModel)
+                        #endif
                     }
                     .sheet(isPresented: $showingGuide) {
                         IntentionGuideView(modelContext: modelContext)
                     }
+                    #if os(macOS)
+                    .sheet(isPresented: $showingFocusChooser) {
+                        StillwaterChooser(
+                            intentions: storedIntentions.sorted { $0.date > $1.date },
+                            selectedID: focusedIntentionID
+                        ) { choice in
+                            showFocus(for: choice)
+                            showingFocusChooser = false
+                        }
+                        .frame(minWidth: 360, idealWidth: 510, minHeight: 320, idealHeight: 500)
+                    }
+                    #endif
                     .onChange(of: showingGuide) { oldValue, newValue in
                         // Reload intentions when guide dismisses (user may have created intentions)
                         if oldValue == true && newValue == false {
@@ -252,17 +324,83 @@ struct IntentionsListView: View {
             viewModel?.loadIntentions()
             WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: modelContext)
         }
+        #if os(macOS)
+        .onChange(of: storedIntentions.map(\.id)) { previous, current in
+            if let id = focusedIntentionID, previous.contains(id), !current.contains(id) {
+                focusedIntentionID = nil
+            }
+        }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { viewModel?.loadIntentions() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             viewModel?.loadIntentions()
         }
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            viewModel?.loadIntentions()
+        }
+        #endif
         .onAppear {
             if viewModel == nil {
                 viewModel = IntentionsViewModel(modelContext: modelContext)
             }
         }
+    }
+
+    #if os(macOS)
+    private func openLibrary(isCompact: Bool) {
+        showingFocus = false
+        showingCompactLibrary = isCompact
+    }
+
+    private func presentSuggestions() {
+        creation = .personalized
+    }
+
+    private func showFocus(for id: UUID? = nil) {
+        focusedIntentionID = id
+        showingFocus = true
+    }
+
+    private func focusAction(for intention: Intention) -> some View {
+        Button {
+            showFocus(for: intention.id)
+        } label: {
+            Text("Focus View", tableName: "Stillwater")
+        }
+    }
+    #endif
+
+    private var library: some View {
+        GeometryReader { geometry in
+            let fold = verticalFold(in: geometry)
+            let margins = foldMargins(for: fold, width: geometry.size.width)
+            VStack(spacing: 0) {
+                controls
+                    .padding(.leading, margins.leading)
+                    .padding(.trailing, margins.trailing)
+
+                if storedIntentions.isEmpty {
+                    emptyLibrary
+                        .padding(.leading, margins.leading)
+                        .padding(.trailing, margins.trailing)
+                } else if viewModel.filteredIntentions.isEmpty {
+                    ContentUnavailableView.search(text: viewModel.searchQuery)
+                        .padding(.leading, margins.leading)
+                        .padding(.trailing, margins.trailing)
+                } else {
+                    intentionFeed
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(maxWidth: 1080)
+        #else
+        .frame(maxWidth: 960)
+        #endif
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var controls: some View {
@@ -317,8 +455,12 @@ struct IntentionsListView: View {
 
                     VStack(spacing: guideTopPadding) {
                         PrimaryButton("Create Intention", themeManager: themeManager) {
-                            showingNewIntention = true
+                            creation = .manual
                         }
+                        #if os(macOS)
+                        Button("Generate Personalized Intentions", systemImage: "sparkles", action: presentSuggestions)
+                            .buttonStyle(.bordered)
+                        #endif
                         TextButton("How to create good intentions", themeManager: themeManager) {
                             showingGuide = true
                         }
@@ -351,6 +493,9 @@ struct IntentionsListView: View {
                             CurrentIntentionCard(intention: current, viewModel: viewModel, themeManager: themeManager)
                         }
                         .buttonStyle(.plain)
+                        #if os(macOS)
+                        .contextMenu { focusAction(for: current) }
+                        #endif
                     } else {
                         Color.clear.frame(height: 0).accessibilityHidden(true)
                     }
@@ -418,6 +563,9 @@ struct IntentionsListView: View {
                                 intentionRow(for: intention)
                             }
                             .buttonStyle(.plain)
+                            #if os(macOS)
+                            .contextMenu { focusAction(for: intention) }
+                            #endif
 
                             if intentionListStyle == .separators && intention.id != intentions.last?.id {
                                 Divider().padding(.leading, 16)
@@ -441,8 +589,13 @@ struct IntentionsListView: View {
     }
 
     private func feedColumns(width: CGFloat, fold: CGRect?) -> (leading: CGFloat, gap: CGFloat)? {
-        #if os(iOS)
-        guard horizontalSizeClass == .regular, !dynamicTypeSize.isAccessibilitySize,
+        #if os(iOS) || os(macOS)
+        #if os(macOS)
+        guard width >= 780 else { return nil }
+        #else
+        guard horizontalSizeClass == .regular else { return nil }
+        #endif
+        guard !dynamicTypeSize.isAccessibilitySize,
               let current = viewModel.currentIntention,
               viewModel.filteredIntentions.contains(where: { $0.id == current.id }),
               !viewModel.pastAndFutureIntentions.isEmpty else { return nil }
@@ -484,10 +637,10 @@ struct IntentionsListView: View {
         pendingURL = nil
         switch IntentionLink(url: url) {
         case .new:
-            showingNewIntention = true
+            creation = .manual
         case .existing(let id):
             if viewModel.intention(byID: id) != nil {
-                showingNewIntention = false
+                creation = nil
                 navigationPath = [id]
             } else {
                 showingMissingIntention = true

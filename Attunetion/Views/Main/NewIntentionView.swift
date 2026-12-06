@@ -31,6 +31,11 @@ struct NewIntentionView: View {
     @State private var isGeneratingAITheme = false
     @State private var showingAIConsent = false
     @State private var showingGuide = false
+    #if os(macOS)
+    var initialSuggestion: PersonalizedIntentionSuggestion?
+    @State private var showingSuggestions = false
+    @State private var usedSuggestion = false
+    #endif
     #if os(iOS)
     @FocusState private var isTextEditorFocused: Bool
     #endif
@@ -56,7 +61,12 @@ struct NewIntentionView: View {
                         .lineLimit(5...10)
                     #else
                     TextEditor(text: $intentionText)
+                        .accessibilityIdentifier("intention-draft")
+                        #if os(macOS)
+                        .frame(height: 126)
+                        #else
                         .frame(minHeight: 120)
+                        #endif
                         #if os(iOS)
                         .focused($isTextEditorFocused)
                         #endif
@@ -93,6 +103,13 @@ struct NewIntentionView: View {
                                 .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
                             }
                         }
+                        #if os(macOS)
+                        Button("Suggestions", systemImage: "sparkles") {
+                            showingSuggestions = true
+                        }
+                        .help(Text("Generate Personalized Intentions"))
+                        .accessibilityIdentifier("composer-suggestions")
+                        #endif
                         Spacer()
                         Text("\(characterCount)/100")
                             .font(.system(size: 12, weight: .regular, design: .default))
@@ -248,6 +265,9 @@ struct NewIntentionView: View {
                     }
                 }
             }
+            #if os(macOS)
+            .formStyle(.grouped)
+            #endif
             .scrollContentBackground(.hidden)
         }
         .navigationTitle(String(localized: "New Intention"))
@@ -304,8 +324,19 @@ struct NewIntentionView: View {
                     dismiss()
                 }
             }
+            #if os(macOS)
+            .sheet(isPresented: $showingSuggestions) {
+                AIIntentionGeneratorView(themeManager: themeManager, onSelect: { suggestion in
+                    applySuggestion(suggestion)
+                    showingSuggestions = false
+                })
+            }
+            #endif
             .onAppear {
                 guard !hasLoadedAppearanceDefaults else { return }
+                #if os(macOS)
+                if let initialSuggestion { applySuggestion(initialSuggestion) }
+                #endif
                 selectedDate = defaultDateForScope
                 loadAppearanceDefaults()
                 #if os(iOS)
@@ -319,7 +350,18 @@ struct NewIntentionView: View {
                 #endif
             }
         }
+        #if os(macOS)
+        .frame(minWidth: 360, idealWidth: 540, minHeight: 320, idealHeight: 550)
+        #endif
     }
+
+    #if os(macOS)
+    private func applySuggestion(_ suggestion: PersonalizedIntentionSuggestion) {
+        intentionText = suggestion.text
+        selectedScope = suggestion.scope
+        usedSuggestion = true
+    }
+    #endif
     
     private func loadAppearanceDefaults() {
         guard !hasLoadedAppearanceDefaults else { return }
@@ -348,6 +390,11 @@ struct NewIntentionView: View {
         }
         
         // Create new intention (themeSetAt marks when theme was set, for 7-day stability → curated)
+        #if os(macOS)
+        let aiGenerated = usedSuggestion
+        #else
+        let aiGenerated = false
+        #endif
         let newIntention = Intention(
             text: trimmedText,
             scope: selectedScope,
@@ -355,7 +402,7 @@ struct NewIntentionView: View {
             themeId: selectedTheme?.id,
             themeSetAt: selectedTheme != nil ? Date() : nil,
             customFont: selectedFont,
-            aiGenerated: false
+            aiGenerated: aiGenerated
         )
         
         do {
@@ -412,6 +459,23 @@ struct NewIntentionView: View {
         isGeneratingAITheme = false
     }
 }
+
+#if os(macOS)
+struct MacIntentionCreationView: View {
+    @EnvironmentObject private var themeManager: AppThemeManager
+    @State private var suggestion: PersonalizedIntentionSuggestion?
+    let viewModel: IntentionsViewModel
+    let startsWithSuggestions: Bool
+
+    var body: some View {
+        if startsWithSuggestions && suggestion == nil {
+            AIIntentionGeneratorView(themeManager: themeManager, onSelect: { suggestion = $0 })
+        } else {
+            NewIntentionView(viewModel: viewModel, initialSuggestion: suggestion)
+        }
+    }
+}
+#endif
 
 struct IntentionPreviewCard: View {
     @Environment(\.colorScheme) var colorScheme

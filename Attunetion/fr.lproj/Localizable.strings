@@ -630,3 +630,22 @@
 /* Intention details */
 "Created" = "Créée le";
 "Updated" = "Modifiée le";
+
+/* Widget Setup Guide */
+"Add a Widget" = "Ajouter un widget";
+"Home Screen" = "Écran d’accueil";
+"Lock Screen" = "Écran verrouillé";
+"Open the gallery" = "Ouvrir la galerie";
+"Find your widget" = "Trouver le widget";
+"Put it in place" = "Placer le widget";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "Maintenez le doigt sur une zone vide de l’écran d’accueil jusqu’à ce que les apps s’animent. Touchez « Modifier », puis « Ajouter un widget ».";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "Maintenez le doigt sur une zone vide de l’écran d’accueil jusqu’à ce que les apps s’animent. Touchez le bouton plus en haut à gauche.";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "Maintenez le doigt sur l’écran verrouillé. Touchez « Personnaliser », choisissez « Écran verrouillé », puis touchez « Ajouter des widgets ».";
+"Control-click the desktop and choose Edit Widgets." = "Cliquez sur le bureau en maintenant la touche Contrôle enfoncée, puis choisissez « Modifier les widgets ».";
+"Choose %@ in the widget gallery and look for %@." = "Sélectionnez %@ dans la galerie de widgets et cherchez « %@ ».";
+"Pick a size, tap Add Widget, then tap Done." = "Choisissez une taille, touchez « Ajouter le widget », puis « OK ».";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "Touchez le widget ou faites-le glisser dans la zone de widgets. Fermez le sélecteur, puis touchez « OK ».";
+"Drag the size you want onto the desktop, then click Done." = "Faites glisser le widget de la taille souhaitée sur le bureau, puis cliquez sur « Terminé ».";
+
+"Your goals" = "Vos objectifs";
+"Please try again." = "Veuillez réessayer.";

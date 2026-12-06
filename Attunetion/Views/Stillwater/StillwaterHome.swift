@@ -150,28 +150,43 @@ private struct StillwaterHomeContent: View {
     }
 
     private var masthead: some View {
-        HStack(alignment: .center) {
-            HStack(spacing: 12) {
-                StillwaterSeal()
-                    .foregroundStyle(StillwaterInk.gold)
-                    .frame(width: 36, height: 38)
-                    .accessibilityHidden(true)
-                Text("Stillwater", tableName: "Stillwater")
-                    .font(.system(.title, design: .serif, weight: .regular))
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                title
+                Spacer(minLength: 12)
+                libraryButton
             }
-            Spacer(minLength: 12)
-            Button {
-                showingLibrary = true
-            } label: {
-                Label {
-                    Text("Intention library", tableName: "Stillwater")
-                } icon: {
-                    Image(systemName: "books.vertical")
-                }
+            VStack(alignment: .leading, spacing: 12) {
+                title
+                libraryButton
             }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("stillwater-library")
         }
+    }
+
+    private var title: some View {
+        HStack(spacing: 12) {
+            StillwaterSeal()
+                .foregroundStyle(StillwaterInk.gold)
+                .frame(width: 36, height: 38)
+                .accessibilityHidden(true)
+            Text("Stillwater", tableName: "Stillwater")
+                .font(.system(.title, design: .serif, weight: .regular))
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var libraryButton: some View {
+        Button {
+            showingLibrary = true
+        } label: {
+            Label {
+                Text("Intention library", tableName: "Stillwater")
+            } icon: {
+                Image(systemName: "books.vertical")
+            }
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("stillwater-library")
     }
 
     @ViewBuilder
@@ -292,7 +307,6 @@ private struct StillwaterFocus: View {
             }
             .font(.system(size: typeSize * ((intention?.text.count ?? 0) > 90 ? 0.7 : 1),
                           weight: .regular, design: FontOption.option(for: intention?.customFont)?.design ?? .serif))
-            .lineLimit(4)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("stillwater-focus")
@@ -351,33 +365,6 @@ private struct StillwaterFocus: View {
     }
 }
 
-struct StillwaterLandscapeBackdrop: View {
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                StillwaterInk.shore
-                Image(decorative: "StillwaterLandscape")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped()
-                LinearGradient(stops: [
-                    .init(color: StillwaterInk.shore.opacity(0.82), location: 0),
-                    .init(color: StillwaterInk.shore.opacity(0.56), location: 0.34),
-                    .init(color: .clear, location: 0.76)
-                ], startPoint: .leading, endPoint: .trailing)
-                LinearGradient(stops: [
-                    .init(color: .clear, location: 0.67),
-                    .init(color: StillwaterInk.shore.opacity(0.32), location: 0.88),
-                    .init(color: StillwaterInk.shore, location: 1)
-                ], startPoint: .top, endPoint: .bottom)
-            }
-        }
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
-    }
-}
-
 private struct StillwaterShelfChoice: View {
     let intention: Intention
     let isSelected: Bool
@@ -420,78 +407,6 @@ private struct StillwaterShelfChoice: View {
     }
 }
 
-private struct StillwaterChooser: View {
-    let intentions: [Intention]
-    let selectedID: UUID?
-    let select: (UUID?) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var search = ""
-
-    private var matches: [Intention] {
-        search.isEmpty ? intentions : intentions.filter { $0.text.localizedStandardContains(search) }
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if search.isEmpty {
-                    Button {
-                        select(nil)
-                    } label: {
-                        HStack {
-                            Label {
-                                Text("Follow current intention", tableName: "Stillwater")
-                            } icon: {
-                                Image(systemName: "calendar")
-                            }
-                            Spacer()
-                            if selectedID == nil { Image(systemName: "checkmark") }
-                        }
-                    }
-                    .accessibilityAddTraits(selectedID == nil ? .isSelected : [])
-                    .accessibilityIdentifier("stillwater-follow-current")
-                }
-                ForEach(matches, id: \.id) { intention in
-                    Button {
-                        select(intention.id)
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(spacing: 8) {
-                                    Text(verbatim: intention.scope.displayName)
-                                    Text(intention.date, format: .dateTime.year().month().day())
-                                }
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                Text(verbatim: intention.text)
-                            }
-                            Spacer()
-                            if intention.id == selectedID {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-                    .accessibilityAddTraits(intention.id == selectedID ? .isSelected : [])
-                    .accessibilityIdentifier("stillwater-choice-\(intention.id.uuidString)")
-                }
-            }
-            .overlay {
-                if !search.isEmpty && matches.isEmpty {
-                    ContentUnavailableView.search(text: search)
-                }
-            }
-            .searchable(text: $search, prompt: Text("Search intentions..."))
-            .navigationTitle(String(localized: "Choose an intention", table: "Stillwater"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
-            }
-        }
-    }
-}
-
 struct StillwaterSeal: View {
     var body: some View {
         Canvas { context, size in
@@ -509,22 +424,4 @@ struct StillwaterSeal: View {
     }
 }
 
-enum StillwaterInk {
-    static let shore = Color(red: 0.038, green: 0.104, blue: 0.113)
-    static let paper = Color(red: 0.979, green: 0.965, blue: 0.913)
-    static let secondary = Color(red: 0.735, green: 0.806, blue: 0.786)
-    static let gold = Color(red: 0.94, green: 0.832, blue: 0.657)
-}
-
-extension IntentionScope {
-    var stillwaterSymbol: String {
-        switch self {
-        case .day: "sun.max"
-        case .week: "moon.stars"
-        case .month: "moonphase.waxing.crescent"
-        case .season: "leaf"
-        case .year: "tree"
-        }
-    }
-}
 #endif

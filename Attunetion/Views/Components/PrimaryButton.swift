@@ -100,12 +100,37 @@ struct PrimaryButton: View {
                 .lineLimit(nil)
                 .frame(maxWidth: .infinity)
         }
+        #if os(macOS)
+        .buttonStyle(MacPrimaryButtonStyle(
+            background: themeManager.buttonBackgroundColor(for: colorScheme).toSwiftUIColor(),
+            foreground: themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor()
+        ))
+        #else
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .tint(themeManager.buttonBackgroundColor(for: colorScheme).toSwiftUIColor())
         .foregroundColor(themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor())
+        #endif
     }
 }
+
+#if os(macOS)
+struct MacPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    let background: Color
+    let foreground: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 7)
+            .background(background, in: Capsule())
+            .contentShape(Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.78 : 1) : 0.45)
+    }
+}
+#endif
 
 /// Custom secondary button style
 struct SecondaryButton: View {

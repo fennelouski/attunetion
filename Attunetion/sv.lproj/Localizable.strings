@@ -632,3 +632,22 @@
 /* Intention details */
 "Created" = "Skapad";
 "Updated" = "Uppdaterad";
+
+/* Widget Setup Guide */
+"Add a Widget" = "Lägg till en widget";
+"Home Screen" = "Hemskärm";
+"Lock Screen" = "Låsskärm";
+"Open the gallery" = "Öppna galleriet";
+"Find your widget" = "Hitta widgeten";
+"Put it in place" = "Placera widgeten";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "Håll ned på en tom yta på hemskärmen tills apparna börjar vicka. Tryck på Ändra och sedan på Lägg till widget.";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "Håll ned på en tom yta på hemskärmen tills apparna börjar vicka. Tryck på plusknappen i det övre vänstra hörnet.";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "Håll ned på låsskärmen. Tryck på Anpassa, välj låsskärmen och tryck sedan på Lägg till widgetar.";
+"Control-click the desktop and choose Edit Widgets." = "Kontrollklicka på skrivbordet och välj Ändra widgetar.";
+"Choose %@ in the widget gallery and look for %@." = "Välj %@ i widgetgalleriet och leta upp ”%@”.";
+"Pick a size, tap Add Widget, then tap Done." = "Välj en storlek, tryck på Lägg till widget och sedan på Klar.";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "Tryck på widgeten eller dra den till widgetområdet. Stäng väljaren och tryck på Klar.";
+"Drag the size you want onto the desktop, then click Done." = "Dra widgeten i önskad storlek till skrivbordet och klicka på Klar.";
+
+"Your goals" = "Dina mål";
+"Please try again." = "Försök igen.";

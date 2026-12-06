@@ -630,3 +630,22 @@
 /* Intention details */
 "Created" = "Creada el";
 "Updated" = "Actualizada el";
+
+/* Widget Setup Guide */
+"Add a Widget" = "Añadir un widget";
+"Home Screen" = "Pantalla de inicio";
+"Lock Screen" = "Pantalla de bloqueo";
+"Open the gallery" = "Abre la galería";
+"Find your widget" = "Busca tu widget";
+"Put it in place" = "Coloca el widget";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "Mantén pulsada una zona vacía de la pantalla de inicio hasta que las apps tiemblen. Toca «Editar» y después «Añadir widget».";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "Mantén pulsada una zona vacía de la pantalla de inicio hasta que las apps tiemblen. Toca el botón más de la esquina superior izquierda.";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "Mantén pulsada la pantalla de bloqueo. Toca «Personalizar», elige «Pantalla de bloqueo» y toca «Añadir widgets».";
+"Control-click the desktop and choose Edit Widgets." = "Haz clic en el escritorio con la tecla Control pulsada y selecciona «Editar widgets».";
+"Choose %@ in the widget gallery and look for %@." = "En la galería de widgets, selecciona %@ y busca «%@».";
+"Pick a size, tap Add Widget, then tap Done." = "Elige un tamaño, toca «Añadir widget» y después «OK».";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "Toca el widget o arrástralo al área de widgets. Cierra el selector y toca «OK».";
+"Drag the size you want onto the desktop, then click Done." = "Arrastra el widget del tamaño que prefieras al escritorio y haz clic en «OK».";
+
+"Your goals" = "Tus objetivos";
+"Please try again." = "Inténtalo de nuevo.";

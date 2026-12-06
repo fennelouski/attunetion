@@ -612,3 +612,22 @@
 /* Intention details */
 "Created" = "Created";
 "Updated" = "Updated";
+
+/* Widget Setup Guide */
+"Add a Widget" = "Add a Widget";
+"Home Screen" = "Home Screen";
+"Lock Screen" = "Lock Screen";
+"Open the gallery" = "Open the gallery";
+"Find your widget" = "Find your widget";
+"Put it in place" = "Put it in place";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget.";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner.";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets.";
+"Control-click the desktop and choose Edit Widgets." = "Control-click the desktop and choose Edit Widgets.";
+"Choose %@ in the widget gallery and look for %@." = "Choose %@ in the widget gallery and look for %@.";
+"Pick a size, tap Add Widget, then tap Done." = "Pick a size, tap Add Widget, then tap Done.";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "Tap the widget or drag it into the widget area. Close the picker, then tap Done.";
+"Drag the size you want onto the desktop, then click Done." = "Drag the size you want onto the desktop, then click Done.";
+
+"Your goals" = "Your goals";
+"Please try again." = "Please try again.";

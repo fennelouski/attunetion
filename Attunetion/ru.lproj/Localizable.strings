@@ -632,3 +632,22 @@
 /* Intention details */
 "Created" = "Создано";
 "Updated" = "Обновлено";
+
+/* Widget Setup Guide */
+"Add a Widget" = "Добавить виджет";
+"Home Screen" = "Экран «Домой»";
+"Lock Screen" = "Экран блокировки";
+"Open the gallery" = "Откройте галерею";
+"Find your widget" = "Найдите виджет";
+"Put it in place" = "Разместите виджет";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "Нажмите и удерживайте пустое место на экране «Домой», пока значки не начнут покачиваться. Нажмите «Изменить», затем «Добавить виджет».";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "Нажмите и удерживайте пустое место на экране «Домой», пока значки не начнут покачиваться. Нажмите кнопку с плюсом в левом верхнем углу.";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "Нажмите и удерживайте экран блокировки. Нажмите «Настроить», выберите экран блокировки, затем нажмите «Добавить виджеты».";
+"Control-click the desktop and choose Edit Widgets." = "Нажмите рабочий стол, удерживая клавишу Control, и выберите «Изменить виджеты».";
+"Choose %@ in the widget gallery and look for %@." = "В галерее виджетов выберите %@ и найдите «%@».";
+"Pick a size, tap Add Widget, then tap Done." = "Выберите размер, нажмите «Добавить виджет», затем «Готово».";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "Нажмите виджет или перетащите его в область виджетов. Закройте список и нажмите «Готово».";
+"Drag the size you want onto the desktop, then click Done." = "Перетащите виджет нужного размера на рабочий стол и нажмите «Готово».";
+
+"Your goals" = "Ваши цели";
+"Please try again." = "Попробуйте ещё раз.";

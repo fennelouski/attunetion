@@ -630,3 +630,22 @@
 /* Intention details */
 "Created" = "作成日";
 "Updated" = "更新日";
+
+/* Widget Setup Guide */
+"Add a Widget" = "ウィジェットを追加";
+"Home Screen" = "ホーム画面";
+"Lock Screen" = "ロック画面";
+"Open the gallery" = "ギャラリーを開く";
+"Find your widget" = "ウィジェットを探す";
+"Put it in place" = "ウィジェットを配置";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "ホーム画面の何もない場所を、アプリが揺れ始めるまで長押しします。「編集」をタップし、「ウィジェットを追加」をタップします。";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "ホーム画面の何もない場所を、アプリが揺れ始めるまで長押しします。左上のプラスボタンをタップします。";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "ロック画面を長押しします。「カスタマイズ」をタップし、ロック画面を選んでから「ウィジェットを追加」をタップします。";
+"Control-click the desktop and choose Edit Widgets." = "Controlキーを押しながらデスクトップをクリックし、「ウィジェットを編集」を選択します。";
+"Choose %@ in the widget gallery and look for %@." = "ウィジェットギャラリーで「%@」を選び、「%@」を探します。";
+"Pick a size, tap Add Widget, then tap Done." = "サイズを選び、「ウィジェットを追加」、「完了」の順にタップします。";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "ウィジェットをタップするか、ウィジェットの領域にドラッグします。選択画面を閉じ、「完了」をタップします。";
+"Drag the size you want onto the desktop, then click Done." = "好みのサイズのウィジェットをデスクトップにドラッグし、「完了」をクリックします。";
+
+"Your goals" = "あなたの目標";
+"Please try again." = "もう一度お試しください。";

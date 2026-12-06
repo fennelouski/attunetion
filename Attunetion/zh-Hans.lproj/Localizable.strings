@@ -630,3 +630,22 @@
 /* Intention details */
 "Created" = "创建于";
 "Updated" = "更新于";
+
+/* Widget Setup Guide */
+"Add a Widget" = "添加小组件";
+"Home Screen" = "主屏幕";
+"Lock Screen" = "锁定屏幕";
+"Open the gallery" = "打开小组件图库";
+"Find your widget" = "查找小组件";
+"Put it in place" = "放置小组件";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "按住主屏幕的空白处，直到 App 开始抖动。轻点“编辑”，再轻点“添加小组件”。";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "按住主屏幕的空白处，直到 App 开始抖动。轻点左上角的加号按钮。";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "按住锁定屏幕。轻点“自定”，选择锁定屏幕，然后轻点“添加小组件”。";
+"Control-click the desktop and choose Edit Widgets." = "按住 Control 键点按桌面，然后选取“编辑小组件”。";
+"Choose %@ in the widget gallery and look for %@." = "在小组件图库中选择“%@”，然后找到“%@”。";
+"Pick a size, tap Add Widget, then tap Done." = "选择尺寸，轻点“添加小组件”，然后轻点“完成”。";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "轻点小组件，或将它拖到小组件区域。关闭选择面板，然后轻点“完成”。";
+"Drag the size you want onto the desktop, then click Done." = "将所需尺寸的小组件拖到桌面，然后点按“完成”。";
+
+"Your goals" = "你的目标";
+"Please try again." = "请重试。";

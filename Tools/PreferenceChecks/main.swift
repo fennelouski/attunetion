@@ -40,6 +40,10 @@ struct PreferenceChecks {
             precondition(draft.selectedTheme?.id == oceanID && draft.selectedFont == "rounded")
             let next = draft.makeIntention()
             precondition(next.themeId == oceanID && next.customFont == "rounded")
+            precondition(!next.aiGenerated)
+            draft.usedSuggestion = true
+            let suggested = draft.makeIntention()
+            precondition(suggested.aiGenerated && suggested.themeId == oceanID && suggested.customFont == "rounded")
             print("PASS: A new process reopens the saved defaults; actual new-draft loader and constructor use them")
 
             draft.selectedTheme = nil

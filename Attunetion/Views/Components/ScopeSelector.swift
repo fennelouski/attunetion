@@ -96,6 +96,17 @@ struct ScopeSelector: View {
             ? themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor()
             : themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor()
 
+        #if os(macOS)
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: buttonFontSize, weight: isSelected ? .semibold : .regular, design: fontDesign))
+        }
+        .buttonStyle(MacPrimaryButtonStyle(
+            background: isSelected ? tintColor : textColor.opacity(0.10),
+            foreground: textColor
+        ))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        #else
         if isSelected {
             Button(action: action) {
                 Text(label)
@@ -118,6 +129,7 @@ struct ScopeSelector: View {
             .tint(tintColor)
             .foregroundColor(textColor)
         }
+        #endif
     }
 }
 

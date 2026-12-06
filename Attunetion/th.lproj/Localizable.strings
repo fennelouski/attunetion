@@ -630,3 +630,22 @@
 /* Intention details */
 "Created" = "สร้างเมื่อ";
 "Updated" = "อัปเดตเมื่อ";
+
+/* Widget Setup Guide */
+"Add a Widget" = "เพิ่มวิดเจ็ต";
+"Home Screen" = "หน้าจอโฮม";
+"Lock Screen" = "หน้าจอล็อค";
+"Open the gallery" = "เปิดแกลเลอรี";
+"Find your widget" = "ค้นหาวิดเจ็ต";
+"Put it in place" = "วางวิดเจ็ต";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap Edit, then Add Widget." = "แตะพื้นที่ว่างบนหน้าจอโฮมค้างไว้จนแอปเริ่มสั่น แตะ “แก้ไข” แล้วเลือก “เพิ่มวิดเจ็ต”";
+"Touch and hold an empty spot on the Home Screen until the apps jiggle. Tap the plus button in the upper-left corner." = "แตะพื้นที่ว่างบนหน้าจอโฮมค้างไว้จนแอปเริ่มสั่น แตะปุ่มบวกมุมซ้ายบน";
+"Touch and hold the Lock Screen. Tap Customize, choose Lock Screen, then tap Add Widgets." = "แตะหน้าจอล็อคค้างไว้ แตะ “กำหนดเอง” เลือกหน้าจอล็อค แล้วแตะ “เพิ่มวิดเจ็ต”";
+"Control-click the desktop and choose Edit Widgets." = "กดปุ่ม Control ค้างไว้ขณะคลิกเดสก์ท็อป แล้วเลือก “แก้ไขวิดเจ็ต”";
+"Choose %@ in the widget gallery and look for %@." = "เลือก %@ ในแกลเลอรีวิดเจ็ต แล้วมองหา “%@”";
+"Pick a size, tap Add Widget, then tap Done." = "เลือกขนาด แตะ “เพิ่มวิดเจ็ต” แล้วแตะ “เสร็จสิ้น”";
+"Tap the widget or drag it into the widget area. Close the picker, then tap Done." = "แตะวิดเจ็ตหรือลากไปที่พื้นที่วิดเจ็ต ปิดหน้าต่างเลือกวิดเจ็ต แล้วแตะ “เสร็จสิ้น”";
+"Drag the size you want onto the desktop, then click Done." = "ลากวิดเจ็ตขนาดที่ต้องการไปยังเดสก์ท็อป แล้วคลิก “เสร็จสิ้น”";
+
+"Your goals" = "เป้าหมายของคุณ";
+"Please try again." = "โปรดลองอีกครั้ง";

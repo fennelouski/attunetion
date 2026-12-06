@@ -527,3 +527,47 @@ struct UnsplashSearchResponse: Codable {
     let total_pages: Int
     let results: [UnsplashPhotoSummary]
 }
+
+struct PersonalizedIntentionSuggestion: Identifiable {
+    let scope: IntentionScope
+    let text: String
+    let date: String
+
+    var id: String { "\(scope.rawValue)-\(date)" }
+
+    init?(_ intention: WeeklyIntention) {
+        guard let scope = IntentionScope(rawValue: intention.scope), [.day, .week, .month].contains(scope) else {
+            return nil
+        }
+        let text = intention.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 3 else { return nil }
+        self.scope = scope
+        self.text = text
+        self.date = intention.date
+    }
+}
+
+struct PersonalizedIntentionPlan {
+    let daily: PersonalizedIntentionSuggestion
+    let weekly: PersonalizedIntentionSuggestion
+    let monthly: PersonalizedIntentionSuggestion
+    let otherDailyIdeas: [PersonalizedIntentionSuggestion]
+
+    init(response: WeeklyIntentionsResponse) throws {
+        let suggestions = response.intentions.compactMap { PersonalizedIntentionSuggestion($0) }
+        guard let daily = suggestions.first(where: { $0.scope == .day && $0.date == response.weekStartDate }),
+              let weekly = suggestions.first(where: { $0.scope == .week }),
+              let monthly = suggestions.first(where: { $0.scope == .month }) else {
+            throw APIClient.APIError.invalidResponse
+        }
+
+        self.daily = daily
+        self.weekly = weekly
+        self.monthly = monthly
+        var dates = Set([daily.date])
+        otherDailyIdeas = suggestions
+            .filter { $0.scope == .day && $0.date > daily.date && $0.date <= response.weekEndDate }
+            .sorted { $0.date < $1.date }
+            .filter { dates.insert($0.date).inserted }
+    }
+}

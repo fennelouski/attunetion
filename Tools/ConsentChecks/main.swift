@@ -22,9 +22,26 @@ final class RequestProbe: URLProtocol, @unchecked Sendable {
         }
     }
     private func sendResponse() {
-        let json = request.url!.path == "/api/health"
-            ? #"{"status":"ok","timestamp":"2026-09-27","version":"1.0"}"#
-            : ##"{"theme":{"backgroundColor":"#FFFFFF","textColor":"#000000","accentColor":"#0000FF","name":"Focus","reasoning":"Readable contrast"}}"##
+        let json: String
+        switch request.url!.path {
+        case "/api/health":
+            json = #"{"status":"ok","timestamp":"2026-09-27","version":"1.0"}"#
+        case "/api/ai/generate-weekly-intentions":
+            json = """
+            {
+              "intentions": [
+                {"date":"2026-12-06","text":"Pause before replying","scope":"day"},
+                {"date":"2026-12-05","text":"Make room to listen","scope":"day"},
+                {"date":"2026-12-05","text":"Slow down before supper","scope":"week"},
+                {"date":"2026-12-01","text":"Make time for connection","scope":"month"}
+              ],
+              "weekStartDate":"2026-12-05",
+              "weekEndDate":"2026-12-11"
+            }
+            """
+        default:
+            json = ##"{"theme":{"backgroundColor":"#FFFFFF","textColor":"#000000","accentColor":"#0000FF","name":"Focus","reasoning":"Readable contrast"}}"##
+        }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(json.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -65,6 +82,12 @@ struct ConsentChecks {
         let theme = try await client.generateTheme(intentionText: "Synthetic focus", modelContext: context)
         precondition(theme.name == "Focus" && RequestProbe.captured.count == 2)
         precondition(RequestProbe.captured.last?.url?.path == "/api/ai/generate-theme")
+        let response = try await client.generateWeeklyIntentions(
+            userInfo: "Synthetic focus", weekStartDate: Date(), modelContext: context
+        )
+        let plan = try PersonalizedIntentionPlan(response: response)
+        precondition(plan.daily.text == "Make room to listen" && RequestProbe.captured.count == 3)
+        precondition(RequestProbe.captured.last?.url?.path == "/api/ai/generate-weekly-intentions")
         profile.autoGenerateEnabled = true
         RequestProbe.beforeResponse = {
             try! ConsentManager.shared.revokeConsent(modelContext: context)
@@ -81,7 +104,7 @@ struct ConsentChecks {
                 fatalError("Revoked consent allowed an AI request")
             } catch ConsentError.termsNotAccepted {}
         }
-        precondition(RequestProbe.captured.count == 3, "Revoked requests reached the network")
+        precondition(RequestProbe.captured.count == 4, "Revoked requests reached the network")
         // Execute the exact history projection extracted from AutoIntentionService.
         // New periods appear among the newest records, before older API-compatible ones.
         let scopes: [IntentionScope] = [.season, .year, .day, .week, .month, .season,
@@ -108,7 +131,7 @@ struct ConsentChecks {
         precondition(weeklyHistoryForConsentCheck(from: Array(allIntentions.prefix(2))).isEmpty)
         let shortHistory = weeklyHistoryForConsentCheck(from: Array(allIntentions.prefix(5)))
         precondition(shortHistory.map(\.text) == Array(expected.prefix(3)).map(\.text))
-        print("PASS: all five AI endpoints deny before consent and after revocation; accepted theme decodes; revocation discards in-flight response; health works without consent. No external requests.")
+        print("PASS: all five AI endpoints deny before consent and after revocation; accepted theme and personalized plan decode; revocation discards in-flight response; health works without consent. No external requests.")
         print("PASS: weekly history filters season/year before its ten-record limit; encoded text, scope, date and order match; empty, unsupported-only and short histories stay bounded.")
     }
 }

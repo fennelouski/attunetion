@@ -8,6 +8,38 @@ final class StillwaterUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testStoreScreenshots() async throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["ATTUNETION_TEST_STORE"] = UUID().uuidString
+        app.launchEnvironment["ATTUNETION_TEST_LIBRARY"] = "store"
+        app.launch()
+
+        let home = app.staticTexts["stillwater-focus"]
+        assertText("Be present", on: home)
+        try await holdForCapture("01-stillwater-home")
+
+        app.buttons["stillwater-enter"].tap()
+        let begin = app.buttons["stillwater-begin"]
+        XCTAssertTrue(begin.waitForExistence(timeout: 30), app.debugDescription)
+        assertText("Be present", on: app.staticTexts["stillwater-garden-focus"])
+        begin.tap()
+        let pause = app.buttons["stillwater-pause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 10), app.debugDescription)
+        try await holdForCapture("02-stillwater-garden")
+
+        app.buttons["stillwater-garden-reminder"].tap()
+        assertText("Be present", on: app.staticTexts["stillwater-reminder-focus"])
+        assertGone(pause)
+        try await holdForCapture("03-stillwater-reminder")
+    }
+
+    private func holdForCapture(_ name: String) async throws {
+        // XCTest's screen attachment can be 1×1 on visionOS. The host captures
+        // the composited scene with simctl io when this marker appears.
+        NSLog("ATTUNETION_STORE_CAPTURE %@", name)
+        try await Task.sleep(for: .seconds(10))
+    }
+
     func testReflectionUsesChosenIntentionAndCanReturnAtAnyTime() {
         let app = XCUIApplication()
         app.launchEnvironment["ATTUNETION_TEST_STORE"] = UUID().uuidString
