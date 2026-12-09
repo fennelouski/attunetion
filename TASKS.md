@@ -14,6 +14,7 @@
 - [x] Check Apple’s response to the nine answers about guidelines 4.3 and 4.2.6. On December 2, Apple asked to review the latest iOS build.
 - [x] Resubmit iOS 1.0.1 (15). On December 2 at 12:38 CET, App Store Connect confirmed Waiting for Review with manual release.
 - [x] Submit visionOS 1.0.1 (16). On December 5 at 10:44 CET, App Store Connect confirmed Waiting for Review with manual release.
+- [x] Resubmit visionOS 1.0.1 (18) with the corrected on-device name Attunetion. On December 8 at 07:40 CET, App Store Connect confirmed Waiting for Review with manual release.
 - [x] Submit macOS 1.0.1 (17). On December 5 at 10:57 CET, App Store Connect confirmed Waiting for Review with manual release.
 - [ ] Once a storefront listing is public, publish the marketing page’s download links through the website deployment process and verify the links on mobile and desktop.
 

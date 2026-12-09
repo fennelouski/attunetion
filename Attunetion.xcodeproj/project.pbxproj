@@ -492,7 +492,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 15;
 				"CURRENT_PROJECT_VERSION[sdk=macosx*]" = 17;
-				"CURRENT_PROJECT_VERSION[sdk=xr*]" = 16;
+				"CURRENT_PROJECT_VERSION[sdk=xr*]" = 18;
 				DEVELOPMENT_TEAM = EJLR2RPSV2;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -501,6 +501,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Attunetion/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Intentions;
+				"INFOPLIST_KEY_CFBundleDisplayName[sdk=xr*]" = Attunetion;
 				"GENERATE_INFOPLIST_FILE[sdk=xr*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=xr*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -546,7 +547,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 15;
 				"CURRENT_PROJECT_VERSION[sdk=macosx*]" = 17;
-				"CURRENT_PROJECT_VERSION[sdk=xr*]" = 16;
+				"CURRENT_PROJECT_VERSION[sdk=xr*]" = 18;
 				DEVELOPMENT_TEAM = EJLR2RPSV2;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -555,6 +556,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Attunetion/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Intentions;
+				"INFOPLIST_KEY_CFBundleDisplayName[sdk=xr*]" = Attunetion;
 				"GENERATE_INFOPLIST_FILE[sdk=xr*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=xr*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -817,7 +819,7 @@
 				CODE_SIGN_ENTITLEMENTS = IntentionWidget/IntentionWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 15;
-				"CURRENT_PROJECT_VERSION[sdk=xr*]" = 16;
+				"CURRENT_PROJECT_VERSION[sdk=xr*]" = 18;
 				DEVELOPMENT_TEAM = EJLR2RPSV2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -847,7 +849,7 @@
 				CODE_SIGN_ENTITLEMENTS = IntentionWidget/IntentionWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 15;
-				"CURRENT_PROJECT_VERSION[sdk=xr*]" = 16;
+				"CURRENT_PROJECT_VERSION[sdk=xr*]" = 18;
 				DEVELOPMENT_TEAM = EJLR2RPSV2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;

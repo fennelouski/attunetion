@@ -2,6 +2,10 @@
 
 Track remaining work in the [shared project task list](../TASKS.md).
 
+**December 8, 2026 · visionOS 1.0.1 (18) · Waiting for Review.** Apple accepted the replacement in the same review case at 07:40 CET. The version uses manual release. On December 7, App Review rejected build 16 under guideline 2.3.8. The store listed the app as Attunetion, while the installed app displayed Intentions. The replacement build uses Attunetion as the visionOS display name with the same bundle identifier. [App Review case](https://appstoreconnect.apple.com/apps/6757886472/distribution/reviewsubmissions/details/3371ebb6-ad6d-435d-adc9-ae5e50b8acfc).
+
+Build 18 uses the build 16 app and widget sources with a visionOS-only project change for the display name and build number. Xcode verified the signed archive and Apple acknowledged the upload at 07:37 CET. The simulator registered build 18 as Attunetion. Seven selected visionOS checks passed, covering manual writing, garden controls, navigation to and from the room reminder, and intention selection. The source patches, archive, logs and test results are under `~/Documents/Attunetion Release/1.0.1-18/visionOS/`.
+
 **December 5, 2026 · macOS 1.0.1 (17) · Waiting for Review.** Apple accepted the single-item macOS submission at 10:57 CET. The version uses manual release. App Store Connect confirmed build 17, the English (U.S.) listing with four screenshots, the review contact, published privacy disclosures, age ratings, Apple’s standard license, and availability in 174 storefronts with mainland China excluded. [App Review submission](https://appstoreconnect.apple.com/apps/6757886472/distribution/reviewsubmissions/details/98f9783a-8834-403b-99e2-454c79929947).
 
 Build 17 adds the compact reminder, adaptive library, Stillwater focus view with optional lake audio, and direct access to personalized intentions. Xcode 27.2 archived the Apple silicon and Intel binaries from revision `6c57c2144cfc14e514a7ef13257cc1a6aad943ca` plus the saved release patch. The archive, exact source patch, upload log, and screenshot hashes are under `~/Documents/Attunetion Release/1.0.1-17/macOS/`.
