@@ -73,7 +73,7 @@ final class AttunetionUITests: XCTestCase {
         XCTAssertTrue(app.buttons["New Intention"].waitForExistence(timeout: 15), app.debugDescription)
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["New Intention"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Welcome to Attunetion"].waitForExistence(timeout: 15), app.debugDescription)
         #endif
     }
 
@@ -175,6 +175,69 @@ final class AttunetionUITests: XCTestCase {
     }
 
     #if os(iOS)
+    @MainActor
+    func testDeletingLastIntentionReturnsToOnboarding() throws {
+        let app = isolatedApp()
+        app.launch()
+
+        let skip = app.buttons["Skip"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 10), app.debugDescription)
+        if !skip.isHittable { app.swipeUp() }
+        skip.tap()
+
+        let create = app.buttons["new-intention"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10), app.debugDescription)
+        create.tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), app.debugDescription)
+        editor.tap()
+        let intention = "Make a little room for quiet"
+        editor.typeText(intention)
+        app.buttons["Save"].tap()
+
+        app.terminate()
+        app.launch()
+        let saved = app.staticTexts[intention].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.staticTexts["Welcome to Attunetion"].exists)
+        saved.tap()
+
+        let edit = app.buttons["Edit Intention"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 10), app.debugDescription)
+        edit.tap()
+        let delete = app.buttons["Delete Intention"].firstMatch
+        for _ in 0..<5 where !delete.isHittable { app.swipeUp() }
+        XCTAssertTrue(delete.isHittable, app.debugDescription)
+        delete.tap()
+        app.alerts["Delete Intention"].buttons["Delete"].tap()
+
+        let welcome = app.staticTexts["Welcome to Attunetion"]
+        XCTAssertTrue(welcome.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(saved.exists)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(welcome.waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    @MainActor
+    func testDeletingLocalDataReturnsToOnboarding() throws {
+        let app = isolatedApp(populateLibrary: true)
+        app.launch()
+
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), app.debugDescription)
+        settings.tap()
+        let localData = app.buttons["settings.section.localData"]
+        XCTAssertTrue(localData.waitForExistence(timeout: 10), app.debugDescription)
+        localData.tap()
+        let delete = app.buttons["Delete Local Data"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), app.debugDescription)
+        delete.tap()
+        app.alerts["Delete Local Data"].buttons["Delete"].tap()
+
+        XCTAssertTrue(app.staticTexts["Welcome to Attunetion"].waitForExistence(timeout: 10), app.debugDescription)
+    }
+
     @MainActor
     func testWidgetGuideInSettings() throws {
         let app = isolatedApp(populateLibrary: true)

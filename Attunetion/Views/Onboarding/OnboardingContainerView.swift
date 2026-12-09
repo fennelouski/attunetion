@@ -18,7 +18,6 @@ struct OnboardingContainerView: View {
     @State private var watchSaveError: String?
     #endif
     @State private var currentPage = 0
-    @Environment(\.dismiss) private var dismiss
     @StateObject private var themeManager: AppThemeManager
     @StateObject private var animationSpeedManager = AnimationSpeedManager.shared
     
@@ -201,7 +200,6 @@ struct OnboardingContainerView: View {
     func completeOnboarding() {
         OnboardingManager.shared.completeOnboarding()
         onComplete?()
-        dismiss()
     }
     
 }

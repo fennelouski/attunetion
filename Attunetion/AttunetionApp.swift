@@ -11,11 +11,10 @@ import UserNotifications
 
 @main
 struct AttunetionApp: App {
-    // On macOS, skip onboarding - users can use the help button instead
-    // Initialize to true (safe default) - will be set correctly in onAppear
-    // This avoids accessing @MainActor OnboardingManager during property initialization
+    #if os(watchOS)
     @State private var showOnboarding = true
     @State private var onboardingCompletionID = UUID()
+    #endif
 
     #if os(visionOS)
     @State private var stillwater = StillwaterSession()
@@ -176,20 +175,15 @@ struct AttunetionApp: App {
 
     private var mainContent: some View {
         ContentView()
+            #if os(watchOS)
             .id(onboardingCompletionID)
+            #endif
             .environmentObject(AppThemeManager(modelContext: sharedModelContainer.mainContext))
             .environmentObject(BackendHealthManager.shared)
             #if os(visionOS)
             .environment(stillwater)
             #elseif os(watchOS)
             .sheet(isPresented: $showOnboarding) {
-                OnboardingContainerView {
-                    showOnboarding = false
-                    onboardingCompletionID = UUID()
-                }
-            }
-            #elseif !os(macOS)
-            .fullScreenCover(isPresented: $showOnboarding) {
                 OnboardingContainerView {
                     showOnboarding = false
                     onboardingCompletionID = UUID()
@@ -204,8 +198,7 @@ struct AttunetionApp: App {
                     OnboardingManager.shared.setModelContext(sharedModelContainer.mainContext)
                     OnboardingManager.shared.completeOnboarding()
                 }
-                showOnboarding = false
-                #else
+                #elseif os(watchOS)
                 // Set model context for OnboardingManager
                 OnboardingManager.shared.setModelContext(sharedModelContainer.mainContext)
 
@@ -303,6 +296,8 @@ struct ContentView: View {
             @Bindable var session = stillwater
             StillwaterHome(pendingURL: $session.pendingHomeURL)
                 .modifier(StillwaterRoomLinks(window: .home))
+            #elseif os(iOS)
+            IntentionLaunchView(pendingURL: $pendingURL)
             #else
             IntentionsListView(pendingURL: $pendingURL)
             #endif

@@ -15,11 +15,6 @@ struct WelcomePage: View {
     let onContinue: () -> Void
     let onSkip: () -> Void
     
-    @StateObject private var animationSpeedManager = AnimationSpeedManager.shared
-    
-    @State private var sparkleAnimation = false
-    @State private var contentAppeared = false
-    
     var body: some View {
         GeometryReader { geometry in
             ZStack {
@@ -32,7 +27,6 @@ struct WelcomePage: View {
 
                         // Main content area - centered vertically
                         VStack(spacing: contentSpacing) {
-                            // Icon with subtle animation
                             ZStack {
                                 // Enhanced glow effect with multiple layers
                                 Circle()
@@ -50,23 +44,14 @@ struct WelcomePage: View {
                                     )
                                     .frame(width: iconSize, height: iconSize)
                                     .blur(radius: 40)
-                                    .opacity(sparkleAnimation ? 0.7 : 0.5)
-                                    .animation(
-                                        Animation.easeInOut(duration: animationSpeedManager.currentSpeed.duration(for: 2.5))
-                                            .repeatForever(autoreverses: true),
-                                        value: sparkleAnimation
-                                    )
+                                    .opacity(0.6)
 
-                                // Icon with enhanced styling
                                 Image(systemName: "target")
                                     .font(.system(size: iconFontSize, weight: .ultraLight))
                                     .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                                    .symbolEffect(.pulse, options: .repeating.speed(animationSpeedManager.symbolEffectSpeed(for: 0.4)))
-                                    .opacity(contentAppeared ? 1.0 : 0.0)
-                                    .scaleEffect(contentAppeared ? 1.0 : 0.8)
-                                    .animation(animationSpeedManager.spring(response: 0.6, dampingFraction: 0.7).delay(0.2), value: contentAppeared)
                             }
                             .frame(height: iconSize)
+                            .accessibilityHidden(true)
 
                             // Welcome card with enhanced glass morphism
                             VStack(spacing: 24) {
@@ -77,9 +62,6 @@ struct WelcomePage: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                     .multilineTextAlignment(.center)
                                     .lineLimit(nil)
-                                    .opacity(contentAppeared ? 1.0 : 0.0)
-                                    .offset(y: contentAppeared ? 0 : 10)
-                                    .animation(animationSpeedManager.spring(response: 0.6, dampingFraction: 0.8).delay(0.3), value: contentAppeared)
 
                                 VStack(spacing: 16) {
                                     Text(String(localized: "Set intentions for your day, week, or month."))
@@ -100,9 +82,6 @@ struct WelcomePage: View {
                                         .opacity(0.75)
                                         .lineSpacing(2)
                                 }
-                                .opacity(contentAppeared ? 1.0 : 0.0)
-                                .offset(y: contentAppeared ? 0 : 10)
-                                .animation(animationSpeedManager.spring(response: 0.6, dampingFraction: 0.8).delay(0.4), value: contentAppeared)
                             }
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, cardHorizontalPadding)
@@ -137,9 +116,6 @@ struct WelcomePage: View {
                                     y: 8
                                 )
                             }
-                            .opacity(contentAppeared ? 1.0 : 0.0)
-                            .scaleEffect(contentAppeared ? 1.0 : 0.95)
-                            .animation(animationSpeedManager.spring(response: 0.6, dampingFraction: 0.8).delay(0.35), value: contentAppeared)
                         }
                         .padding(.horizontal, contentHorizontalPadding)
 
@@ -157,9 +133,6 @@ struct WelcomePage: View {
                                     #endif
                                     onContinue()
                                 }
-                                .opacity(contentAppeared ? 1.0 : 0.0)
-                                .offset(y: contentAppeared ? 0 : 20)
-                                .animation(animationSpeedManager.spring(response: 0.6, dampingFraction: 0.8).delay(0.5), value: contentAppeared)
                                 Spacer(minLength: buttonHorizontalPadding)
                             }
 
@@ -173,12 +146,8 @@ struct WelcomePage: View {
                                     .lineLimit(nil)
                             }
                             .buttonStyle(.plain)
-                            .opacity(contentAppeared ? 1.0 : 0.0)
-                            .animation(animationSpeedManager.easeOut(duration: 0.4).delay(0.6), value: contentAppeared)
                             #else
                             TextButton("Skip", themeManager: themeManager, action: onSkip)
-                                .opacity(contentAppeared ? 1.0 : 0.0)
-                                .animation(animationSpeedManager.easeOut(duration: 0.4).delay(0.6), value: contentAppeared)
                             #endif
                         }
                         .padding(.bottom, skipButtonBottomPadding)
@@ -186,12 +155,6 @@ struct WelcomePage: View {
                     .frame(maxWidth: .infinity, minHeight: geometry.size.height)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-            }
-        }
-        .onAppear {
-            sparkleAnimation = true
-            animationSpeedManager.withAnimation {
-                contentAppeared = true
             }
         }
     }

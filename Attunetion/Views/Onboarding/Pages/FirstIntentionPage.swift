@@ -183,7 +183,6 @@ struct FirstIntentionPage: View {
         }
         
         // An empty entry is an intentional skip; a failed save keeps the draft visible.
-        OnboardingManager.shared.completeOnboarding()
         onComplete()
     }
 }
