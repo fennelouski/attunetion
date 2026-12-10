@@ -160,16 +160,35 @@ class IntentionsViewModel {
         appearance: (themeId: UUID?, font: String?)? = nil
     ) throws {
         try repository.update(intention, text: text, scope: scope, date: date, appearance: appearance)
+        let widgetData = WidgetDataService.shared
+        if widgetData.sentIntention?.id == intention.id,
+           widgetData.saveSentIntention(widgetData.sentWidgetRecord(for: intention, modelContext: modelContext)) {
+            reloadSentWidgetTimelines()
+        }
         loadIntentions()
         syncWidgetData()
     }
     
     func deleteIntention(_ intention: Intention) throws {
+        let id = intention.id
         try repository.delete(intention)
+        let widgetData = WidgetDataService.shared
+        if widgetData.sentIntention?.id == id {
+            widgetData.clearSentIntention(id: id)
+            reloadSentWidgetTimelines()
+        }
         loadIntentions()
         syncWidgetData()
     }
     
+    private func reloadSentWidgetTimelines() {
+        #if canImport(WidgetKit)
+        if #available(visionOS 26, *) {
+            WidgetCenter.shared.reloadTimelines(ofKind: "IntentionWidget")
+        }
+        #endif
+    }
+
     /// Sync widget data after changes
     private func syncWidgetData(currentIntention: Intention? = nil) {
         

@@ -24,6 +24,22 @@ struct IntentionWidgetProvider: TimelineProvider {
 
     private func timeline(at now: Date) -> Timeline<Entry> {
         let data = WidgetDataService.shared
+        if let record = data.sentIntention {
+            let intention = IntentionData(id: record.id, text: record.text, scope: record.scope,
+                scopeDate: record.scopeDate, quote: record.quote, aiGenerated: record.aiGenerated)
+            let theme: ThemeData?
+            #if os(visionOS)
+            theme = nil // The spatial poster uses its own material and typography.
+            #else
+            if let background = record.backgroundColor, let text = record.textColor {
+                theme = ThemeData(backgroundColor: background, textColor: text,
+                    accentColor: record.accentColor, fontName: record.fontName)
+            } else {
+                theme = WidgetTheme.ocean
+            }
+            #endif
+            return Timeline(entries: [Entry(date: now, intention: intention, theme: theme)], policy: .never)
+        }
         #if os(visionOS)
         if let snapshot = data.stillwaterSnapshot() {
             // Precompute the first rollover so a placed reminder can change even if

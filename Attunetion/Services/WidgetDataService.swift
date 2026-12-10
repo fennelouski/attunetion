@@ -105,9 +105,28 @@ class WidgetDataService {
     private let frequencyKey = "defaultIntentionFrequency"
     private let userStateKey = "widgetUserState"
     private let widgetThemePreferenceKey = "widgetThemePreference"
+    var sentIntention: IntentionWidgetRecord? {
+        guard let data = UserDefaults(suiteName: appGroupIdentifier)?.data(forKey: IntentionWidgetRecord.sentKey) else { return nil }
+        return try? JSONDecoder().decode(IntentionWidgetRecord.self, from: data)
+    }
+
     private let recordsKey = "widgetIntentionRecordsV1"
     
     private init() {}
+
+    @discardableResult
+    func saveSentIntention(_ record: IntentionWidgetRecord) -> Bool {
+        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier),
+              container.isFileURL, let defaults = UserDefaults(suiteName: appGroupIdentifier),
+              let data = try? JSONEncoder().encode(record) else { return false }
+        defaults.set(data, forKey: IntentionWidgetRecord.sentKey)
+        return true
+    }
+
+    func clearSentIntention(id: UUID) {
+        guard sentIntention?.id == id else { return }
+        UserDefaults(suiteName: appGroupIdentifier)?.removeObject(forKey: IntentionWidgetRecord.sentKey)
+    }
 
     func saveWidgetRecords(_ records: [IntentionWidgetRecord]) {
         #if os(visionOS)

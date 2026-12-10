@@ -202,3 +202,20 @@ extension WidgetDataService {
         }
     }
 }
+
+extension WidgetDataService {
+    @MainActor
+    func sentWidgetRecord(for intention: Intention, modelContext: ModelContext) -> IntentionWidgetRecord {
+        var theme = getWidgetThemePreference()
+        if theme == nil, let id = intention.themeId,
+           let chosen = ThemeRepository(modelContext: modelContext).getTheme(byId: id) {
+            theme = ThemeData(backgroundColor: chosen.backgroundColor, textColor: chosen.textColor,
+                              accentColor: chosen.accentColor, fontName: chosen.fontName)
+        }
+        return IntentionWidgetRecord(id: intention.id, text: intention.text, scope: intention.scope.rawValue,
+            scopeDate: intention.date, quote: intention.quote, aiGenerated: intention.aiGenerated,
+            backgroundColor: theme?.backgroundColor, textColor: theme?.textColor,
+            accentColor: theme?.accentColor, fontName: intention.customFont ?? theme?.fontName,
+            createdAt: intention.createdAt)
+    }
+}

@@ -25,6 +25,11 @@ class WidgetDataService {
     private let themeDataKey = "currentThemeData"
     private let frequencyKey = "defaultIntentionFrequency"
     private let userStateKey = "widgetUserState"
+    var sentIntention: IntentionWidgetRecord? {
+        guard let data = UserDefaults(suiteName: appGroupIdentifier)?.data(forKey: IntentionWidgetRecord.sentKey) else { return nil }
+        return try? JSONDecoder().decode(IntentionWidgetRecord.self, from: data)
+    }
+
     private let recordsKey = "widgetIntentionRecordsV1"
     
     private init() {}

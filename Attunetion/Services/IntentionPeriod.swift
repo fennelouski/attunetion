@@ -51,6 +51,7 @@ enum IntentionScope: String, Codable, CaseIterable, Hashable, Sendable {
 /// App Group payload shared with the widget. It can choose a broader focus after
 /// a shorter one expires, even when the main app has not been opened again.
 struct IntentionWidgetRecord: Codable {
+    static let sentKey = "sentWidgetIntentionV1"
     let id: UUID
     let text: String
     let scope: String
