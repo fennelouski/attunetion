@@ -107,7 +107,9 @@ struct StillwaterHomeFeature: View {
             NavigationLink(value: intention.id) {
                 VStack(alignment: .leading, spacing: 10) {
                     Label {
-                        Text(isCurrent ? "Current intention" : "Last intention")
+                        if isCurrent { Text("Current intention") }
+                        else if intention.date > .now { Text("Next intention") }
+                        else { Text("Last intention") }
                     } icon: {
                         Image(systemName: intention.scope.stillwaterSymbol)
                     }

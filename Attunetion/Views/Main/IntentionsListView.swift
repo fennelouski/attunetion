@@ -547,7 +547,9 @@ struct IntentionsListView: View {
         #if os(watchOS)
         return nil
         #else
-        return viewModel.searchQuery.isEmpty ? items.max(by: { $0.date < $1.date }) : nil
+        guard viewModel.searchQuery.isEmpty else { return nil }
+        return items.filter { $0.date <= .now }.max(by: { $0.date < $1.date })
+            ?? items.min(by: { $0.date < $1.date })
         #endif
     }
 
@@ -565,18 +567,18 @@ struct IntentionsListView: View {
                         .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Picker("Sort", selection: Binding(
-                        get: { viewModel.sortOrder },
-                        set: { viewModel.sortOrder = $0 }
-                    )) {
-                        ForEach(SortOrder.allCases, id: \.self) { order in
-                            Text(order.localizedName).tag(order)
-                        }
+                    #if os(watchOS)
+                    sortPicker
+                    #else
+                    Menu {
+                        sortPicker
+                    } label: {
+                        Label("Sort", systemImage: "arrow.up.arrow.down")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
                     }
-                    #if !os(watchOS)
-                    .pickerStyle(.menu)
-                    .labelsHidden()
                     .fixedSize()
+                    .accessibilityIdentifier("intention-sort")
                     #endif
                 }
 
@@ -599,6 +601,17 @@ struct IntentionsListView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var sortPicker: some View {
+        Picker("Sort", selection: Binding(
+            get: { viewModel.sortOrder },
+            set: { viewModel.sortOrder = $0 }
+        )) {
+            ForEach(SortOrder.allCases, id: \.self) { order in
+                Text(order.localizedName).tag(order)
+            }
         }
     }
 

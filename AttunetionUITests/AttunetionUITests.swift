@@ -77,6 +77,39 @@ final class AttunetionUITests: XCTestCase {
         #endif
     }
 
+    #if os(iOS)
+    @MainActor
+    func testStillwaterHomeAndTappableIntentionDetail() {
+        let app = isolatedApp(populateLibrary: true)
+        app.launch()
+        let hero = app.buttons["intention-home-feature"]
+        XCTAssertTrue(hero.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.buttons["intention-home-stillwater"].isHittable)
+        captureStillwater("Landscape home", app)
+        hero.tap()
+
+        let focus = app.buttons["intention-enter-focus"]
+        XCTAssertTrue(focus.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertFalse(app.buttons["send-intention-to-widgets"].exists, "An unwitnessed widget shouldn’t expose a send action")
+        captureStillwater("Tappable intention details", app)
+        focus.tap()
+        let ripple = app.buttons["stillwater-focus-ripple"]
+        XCTAssertTrue(ripple.waitForExistence(timeout: 8), app.debugDescription)
+        ripple.tap()
+        captureStillwater("Stillwater focus", app)
+        app.buttons["stillwater-focus-close"].tap()
+        XCTAssertTrue(focus.waitForExistence(timeout: 8), app.debugDescription)
+    }
+
+    @MainActor
+    private func captureStillwater(_ label: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = label
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+    #endif
+
     #if os(iOS) || os(visionOS)
     @MainActor
     func testGuideFocusCarriesThroughWeekAndDay() throws {

@@ -277,6 +277,9 @@ struct IntentionDetailView: View {
                 
                 // Actions
                 VStack(spacing: 12) {
+                    #if os(iOS) || os(macOS)
+                    SendIntentionToWidgetsButton(intention: intention)
+                    #endif
                     PrimaryButton("Edit Intention", themeManager: themeManager) {
                         showingEdit = true
                     }
