@@ -40,6 +40,7 @@ final class StillwaterSession {
     private(set) var pendingWindow: RoomWindow?
     @ObservationIgnored private var finishTransition: (() -> Void)?
     var openFailed = false
+    private(set) var transientFocusText: String?
     var pendingHomeURL: URL?
     var selectedIntentionID = WidgetDataService.shared.stillwaterSelectionID {
         didSet {
@@ -94,10 +95,11 @@ final class StillwaterSession {
     }
 
     func start(open: OpenImmersiveSpaceAction, dismissWindow: DismissWindowAction,
-               returningTo origin: RoomWindow = .home) async {
+               returningTo origin: RoomWindow = .home, focusText: String? = nil) async {
         guard phase == .closed else { return }
         phase = .opening
         returnWindow = origin
+        transientFocusText = focusText
         openFailed = false
         switch await open(id: Self.spaceID) {
         case .opened:
@@ -107,11 +109,14 @@ final class StillwaterSession {
                 dismissWindow()
             }
         case .userCancelled:
+            transientFocusText = nil
             phase = .closed
         case .error:
+            transientFocusText = nil
             phase = .closed
             openFailed = true
         @unknown default:
+            transientFocusText = nil
             phase = .closed
             openFailed = true
         }
@@ -138,6 +143,7 @@ final class StillwaterSession {
     func disappeared(openWindow: OpenWindowAction) {
         // The system can also end immersion through the Crown.
         if phase == .open || phase == .opening { returnWindow.open(using: openWindow) }
+        transientFocusText = nil
         phase = .closed
     }
 }

@@ -152,7 +152,7 @@ struct AttunetionApp: App {
 
         ImmersiveSpace(id: StillwaterSession.spaceID) {
             StillwaterFocusReader { selection in
-                StillwaterImmersion(focus: selection.focus?.text)
+                StillwaterImmersion(focus: stillwater.transientFocusText ?? selection.focus?.text)
             }
             .environment(stillwater)
         }

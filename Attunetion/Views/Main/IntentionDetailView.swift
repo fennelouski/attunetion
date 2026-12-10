@@ -23,6 +23,19 @@ struct IntentionDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var showingEdit = false
     @State private var showingFeedback = false
+    @State private var focused = false
+    @State private var metadataSelection: DetailMetadata?
+    #if os(visionOS)
+    @Environment(StillwaterSession.self) private var stillwater
+    @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.dismissWindow) private var dismissWindow
+    #endif
+
+    private struct DetailMetadata: Identifiable {
+        let title: String
+        let value: String
+        var id: String { title }
+    }
     
     private var theme: IntentionTheme? {
         viewModel.getTheme(for: intention)
@@ -69,16 +82,19 @@ struct IntentionDetailView: View {
                 // Main intention card
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text(intention.scope.displayName)
-                            .font(.system(size: 11, weight: .semibold, design: .default))
-                            .foregroundColor(themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor())
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(scopeColor)
-                            )
-                        
+                        Button {
+                            showingEdit = true
+                        } label: {
+                            Text(intention.scope.displayName)
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor())
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 44)
+                                .background(scopeColor, in: .capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Edit intention schedule")
+
                         if intention.aiGenerated {
                             HStack(spacing: 4) {
                                 Image(systemName: "target")
@@ -96,25 +112,57 @@ struct IntentionDetailView: View {
                         }
                     }
                     
-                    Text(intention.text)
-                        .font(.system(size: intentionTextSize, weight: .light, design: FontOption.option(for: intention.customFont)?.design ?? .default))
-                        .foregroundColor(theme?.textColorValue ?? themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                        .lineSpacing(4)
-                    
-                    Text(dateString)
-                        .font(.subheadline)
-                        .foregroundColor(theme?.textColorValue.opacity(0.8) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                    
+                    Button(action: openFocus) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(intention.text)
+                                .font(.system(size: intentionTextSize, weight: .light, design: FontOption.option(for: intention.customFont)?.design ?? .serif))
+                                .foregroundColor(theme?.textColorValue ?? themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
+                                .lineSpacing(4)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Label("Focus in Stillwater", systemImage: "water.waves")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(theme?.textColorValue ?? themeManager.accentColor(for: colorScheme).toSwiftUIColor())
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    #if !os(watchOS)
+                    .buttonStyle(StillwaterPressStyle())
+                    #else
+                    .buttonStyle(.plain)
+                    #endif
+                    .accessibilityIdentifier("intention-enter-focus")
+
+                    Button {
+                        showingEdit = true
+                    } label: {
+                        Label(dateString, systemImage: "calendar")
+                            .font(.subheadline)
+                            .foregroundColor(theme?.textColorValue ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
+                            .frame(minHeight: 44, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Edit intention date")
+
                     if let quote = intention.quote {
                         Divider()
                             .background(theme?.textColorValue.opacity(0.3) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor().opacity(0.2))
                             .padding(.vertical, 8)
                         
-                        Text(quote)
-                            .font(.title3.weight(.light))
-                            .italic()
-                            .foregroundColor(theme?.textColorValue.opacity(0.9) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                            .padding(.top, 4)
+                        Button {
+                            metadataSelection = .init(title: String(localized: "Quote"), value: quote)
+                        } label: {
+                            Text(quote)
+                                .font(.title3.weight(.light))
+                                .italic()
+                                .foregroundColor(theme?.textColorValue.opacity(0.9) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
+                                .padding(.top, 4)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Read the quote")
+
                     }
                 }
                 .padding()
@@ -191,18 +239,22 @@ struct IntentionDetailView: View {
                         .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                     
                     VStack(alignment: .leading, spacing: 12) {
-                        DetailRow(label: "Created", value: createdDateString, themeManager: themeManager)
+                        metadataRow("Created", value: createdDateString) {
+                            metadataSelection = .init(title: String(localized: "Created"), value: createdDateString)
+                        }
                         
                         if intention.updatedAt != intention.createdAt {
-                            DetailRow(label: "Updated", value: updatedDateString, themeManager: themeManager)
+                            metadataRow("Updated", value: updatedDateString) {
+                                metadataSelection = .init(title: String(localized: "Updated"), value: updatedDateString)
+                            }
                         }
                         
                         if let theme = theme {
-                            DetailRow(label: "Theme", value: theme.name, themeManager: themeManager)
+                            metadataRow("Theme", value: theme.name) { showingEdit = true }
                         }
                         
                         if let font = FontOption.option(for: intention.customFont) {
-                            DetailRow(label: "Font", value: font.name, themeManager: themeManager)
+                            metadataRow("Font", value: font.name) { showingEdit = true }
                         }
                     }
                 }
@@ -241,12 +293,37 @@ struct IntentionDetailView: View {
                 }
             }
             .padding()
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
             }
         }
         .navigationTitle("Intention")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        #if os(iOS)
+        .fullScreenCover(isPresented: $focused) { IntentionStillwaterRoom(intention: intention) }
+        #elseif os(macOS) || os(visionOS)
+        .sheet(isPresented: $focused) { IntentionStillwaterRoom(intention: intention) }
+        #endif
+        .sheet(item: $metadataSelection) { detail in
+            NavigationStack {
+                ScrollView {
+                    Text(detail.value)
+                        .font(.title3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(24)
+                        #if !os(watchOS)
+                        .textSelection(.enabled)
+                        #endif
+                }
+                .navigationTitle(detail.title)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { metadataSelection = nil } } }
+            }
+            #if os(macOS)
+            .frame(minWidth: 350, minHeight: 240)
+            #endif
+        }
         .sheet(isPresented: $showingEdit) {
             EditIntentionView(intention: intention, viewModel: viewModel)
         }
@@ -266,6 +343,32 @@ struct IntentionDetailView: View {
         }
     }
     
+    private func metadataRow(_ label: LocalizedStringKey, value: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(alignment: .top, spacing: 10) {
+                DetailRow(label: label, value: value, themeManager: themeManager)
+                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func openFocus() {
+        #if os(visionOS)
+        Task {
+            await stillwater.start(open: openImmersiveSpace, dismissWindow: dismissWindow, focusText: intention.text)
+            if stillwater.phase == .closed { focused = true }
+        }
+        #elseif os(iOS) || os(macOS)
+        focused = true
+        #else
+        metadataSelection = .init(title: String(localized: "Intention"), value: intention.text)
+        #endif
+    }
+
     @State private var showingShareSheet = false
     
     private func shareIntention() {

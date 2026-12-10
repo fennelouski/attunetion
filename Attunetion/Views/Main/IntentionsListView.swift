@@ -25,6 +25,9 @@ struct IntentionsListView: View {
     @State private var navigationPath: [UUID] = []
     @State private var showingMissingIntention = false
     @State private var showingGuide = false
+    #if !os(watchOS)
+    @State private var stillwaterPreview: Intention?
+    #endif
     #if os(macOS)
     @State private var showingFocus = false
     @State private var showingCompactLibrary = false
@@ -281,6 +284,11 @@ struct IntentionsListView: View {
                         .frame(minWidth: 360, idealWidth: 510, minHeight: 320, idealHeight: 500)
                     }
                     #endif
+                    #if os(iOS)
+                    .fullScreenCover(item: $stillwaterPreview) { IntentionStillwaterRoom(intention: $0) }
+                    #elseif os(macOS) || os(visionOS)
+                    .sheet(item: $stillwaterPreview) { IntentionStillwaterRoom(intention: $0) }
+                    #endif
                     .onChange(of: showingGuide) { oldValue, newValue in
                         // Reload intentions when guide dismisses (user may have created intentions)
                         if oldValue == true && newValue == false {
@@ -487,14 +495,15 @@ struct IntentionsListView: View {
                 let layout = columns.map { AnyLayout(IntentionFeedColumns(leading: $0.leading, gap: $0.gap, spacing: vStackSpacing)) }
                     ?? AnyLayout(VStackLayout(spacing: vStackSpacing))
                 layout {
-                    if let current = viewModel.currentIntention,
-                       viewModel.filteredIntentions.contains(where: { $0.id == current.id }) {
+                    if let current = featuredIntention {
+                        #if os(iOS) || os(macOS) || os(visionOS)
+                        StillwaterHomeFeature(intention: current, isCurrent: viewModel.currentIntention?.id == current.id) {
+                            stillwaterPreview = current
+                        }
+                        #else
                         NavigationLink(value: current.id) {
                             CurrentIntentionCard(intention: current, viewModel: viewModel, themeManager: themeManager)
-                        }
-                        .buttonStyle(.plain)
-                        #if os(macOS)
-                        .contextMenu { focusAction(for: current) }
+                        }.buttonStyle(.plain)
                         #endif
                     } else {
                         Color.clear.frame(height: 0).accessibilityHidden(true)
@@ -530,15 +539,28 @@ struct IntentionsListView: View {
         }
     }
 
+    private var featuredIntention: Intention? {
+        let items = viewModel.filteredIntentions
+        if let active = viewModel.currentIntention, items.contains(where: { $0.id == active.id }) {
+            return active
+        }
+        #if os(watchOS)
+        return nil
+        #else
+        return viewModel.searchQuery.isEmpty ? items.max(by: { $0.date < $1.date }) : nil
+        #endif
+    }
+
     @ViewBuilder
     private var history: some View {
-        let intentions = viewModel.pastAndFutureIntentions
+        let featuredID = featuredIntention?.id
+        let intentions = viewModel.pastAndFutureIntentions.filter { $0.id != featuredID }
         if intentions.isEmpty {
             Color.clear.frame(height: 0).accessibilityHidden(true)
         } else {
             VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("All Intentions")
+                HStack(alignment: .center, spacing: 8) {
+                    Text("Intentions")
                         .font(.title3.weight(.light))
                         .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                         .accessibilityAddTraits(.isHeader)
@@ -553,6 +575,8 @@ struct IntentionsListView: View {
                     }
                     #if !os(watchOS)
                     .pickerStyle(.menu)
+                    .labelsHidden()
+                    .fixedSize()
                     #endif
                 }
 
@@ -596,9 +620,8 @@ struct IntentionsListView: View {
         guard horizontalSizeClass == .regular else { return nil }
         #endif
         guard !dynamicTypeSize.isAccessibilitySize,
-              let current = viewModel.currentIntention,
-              viewModel.filteredIntentions.contains(where: { $0.id == current.id }),
-              !viewModel.pastAndFutureIntentions.isEmpty else { return nil }
+              let current = featuredIntention,
+              viewModel.pastAndFutureIntentions.contains(where: { $0.id != current.id }) else { return nil }
         let inset = cardHorizontalPadding
         let minimum = CGFloat(248)
         if let fold {

@@ -1,4 +1,4 @@
-#if os(visionOS) || os(macOS)
+#if os(visionOS) || os(macOS) || os(iOS)
 import SwiftUI
 
 struct StillwaterLandscapeBackdrop: View {
