@@ -330,30 +330,91 @@ struct WidgetEditorialCard: View {
         let value: CGFloat = size == .small ? 21 : size == .medium ? 25 : 34
         return value * min(1.7, max(0.9, scaledBase/20))
     }
-    private var minimum: CGFloat { size == .small ? 14 : size == .medium ? 16 : 20 }
+    private var minimum: CGFloat { size == .small ? 13 : size == .medium ? 16 : 20 }
     private var hasImage: Bool { size != .small && !dynamicTypeSize.isAccessibilitySize && theme.cachedImageKey != nil && theme.attributionText?.isEmpty == false && WidgetCachedArtwork.image(for:theme) != nil }
 
     var body: some View {
         GeometryReader { proxy in
             let compact = proxy.size.height < 116 || dynamicTypeSize.isAccessibilitySize
-            let showQuote = size == .large && !compact && proxy.size.height >= 228 && quote?.isEmpty == false
-            let headerHeight: CGFloat = compact ? 15 : 19
-            let footerHeight: CGFloat = compact ? 0 : (hasImage && size != .small ? 26 : 15)
-            let quoteHeight: CGFloat = showQuote ? min(54, proxy.size.height*0.18) : 0
-            let gap: CGFloat = compact ? 5 : 8
-            let textHeight = max(1, proxy.size.height - headerHeight - footerHeight - quoteHeight - (showQuote ? gap*3 : gap*2))
-            VStack(alignment: .leading, spacing: gap) {
-                header(compact: compact).frame(height:headerHeight)
-                readableText(width:proxy.size.width, height:textHeight)
-                    .frame(width:proxy.size.width,height:textHeight,alignment:.leading)
-                if showQuote, let quote { Text(verbatim: quote).font(.system(size:14,weight:.regular,design:.serif)).italic()
-                    .lineLimit(2).truncationMode(.tail).foregroundStyle(ink).frame(height:quoteHeight,alignment:.topLeading) }
-                if !compact { footer.frame(height:footerHeight,alignment:.bottomLeading) }
+            if size == .small {
+                smallCard(width:proxy.size.width,height:proxy.size.height,compact:compact)
+            } else {
+                let showQuote = size == .large && !compact && proxy.size.height >= 228 && quote?.isEmpty == false
+                let headerHeight: CGFloat = compact ? 15 : 19
+                let footerHeight: CGFloat = compact ? 0 : (hasImage && size != .small ? 26 : 15)
+                let quoteHeight: CGFloat = showQuote ? min(54, proxy.size.height*0.18) : 0
+                let gap: CGFloat = compact ? 5 : 8
+                let textHeight = max(1, proxy.size.height - headerHeight - footerHeight - quoteHeight - (showQuote ? gap*3 : gap*2))
+                VStack(alignment: .leading, spacing: gap) {
+                    header(compact: compact).frame(height:headerHeight)
+                    readableText(width:proxy.size.width, height:textHeight)
+                        .frame(width:proxy.size.width,height:textHeight,alignment:.leading)
+                    if showQuote, let quote { Text(verbatim: quote).font(.system(size:14,weight:.regular,design:.serif)).italic()
+                        .lineLimit(2).truncationMode(.tail).foregroundStyle(ink).frame(height:quoteHeight,alignment:.topLeading) }
+                    if !compact { footer.frame(height:footerHeight,alignment:.bottomLeading) }
+                }
+                .frame(width:proxy.size.width,height:proxy.size.height,alignment:.topLeading)
             }
-            .frame(width:proxy.size.width,height:proxy.size.height,alignment:.topLeading)
         }
         .accessibilityElement(children: .combine)
         .foregroundStyle(ink)
+    }
+
+    /// Small widgets have scarce vertical room. Try complete text with the
+    /// normal editorial chrome first; then trade optional visible metadata for
+    /// the intact intention, rather than shrinking below a readable floor.
+    /// A single system margin has already been applied outside this view.
+    private func smallCard(width: CGFloat, height: CGFloat, compact: Bool) -> some View {
+        let floor = minimum + (dynamicTypeSize.isAccessibilitySize ? 2 : 0)
+        let preferred = max(floor,base)
+        let next = max(floor,preferred*0.85)
+        return ViewThatFits(in:.vertical) {
+            if !compact {
+                smallFullCandidate(fontSize:preferred,width:width,showsFooter:true)
+                smallFullCandidate(fontSize:next,width:width,showsFooter:true)
+                smallFullCandidate(fontSize:floor,width:width,showsFooter:true)
+            }
+            smallFullCandidate(fontSize:preferred,width:width,showsFooter:false)
+            smallFullCandidate(fontSize:next,width:width,showsFooter:false)
+            smallFullCandidate(fontSize:floor,width:width,showsFooter:false)
+            smallFocusCandidate(fontSize:next,width:width)
+            smallFocusCandidate(fontSize:floor,width:width)
+            // Even the text-first layout cannot fit this intention. Use the
+            // established explicit ellipsis + app route, never paraphrase.
+            VStack(alignment:.leading,spacing:5) {
+                header(compact:true).frame(height:15)
+                readableText(width:width,height:max(1,height-20))
+            }
+            .frame(width:width,height:height,alignment:.leading)
+        }
+        .frame(width:width,height:height,alignment:.leading)
+    }
+
+    private func smallFullCandidate(fontSize:CGFloat,width:CGFloat,showsFooter:Bool) -> some View {
+        VStack(alignment:.leading,spacing:0) {
+            header(compact:!showsFooter).frame(height:showsFooter ? 19:13)
+            Spacer(minLength:showsFooter ? 6:5)
+            exact(fontSize).privacySensitive()
+            Spacer(minLength:showsFooter ? 6:0)
+            if showsFooter { footer.frame(height:15) }
+        }
+        .frame(width:width,alignment:.leading)
+    }
+
+    private func smallFocusCandidate(fontSize:CGFloat,width:CGFloat) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            Spacer(minLength:0)
+            exact(fontSize).privacySensitive()
+            if let interval, interval.duration>0 {
+                progress(interval).frame(width:40,height:3)
+                    .accessibilityLabel(Text("Intention period progress"))
+            }
+            Spacer(minLength:0)
+        }
+        .frame(width:width,alignment:.leading)
+        .accessibilityElement(children:.combine)
+        .accessibilityLabel(Text(verbatim:[scopeTitle,dateLabel,text].compactMap{$0}.joined(separator:", ")))
+        .privacySensitive()
     }
 
     private func header(compact: Bool) -> some View {
