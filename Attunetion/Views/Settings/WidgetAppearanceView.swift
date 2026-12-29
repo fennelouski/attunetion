@@ -18,6 +18,8 @@ struct WidgetAppearanceView: View {
     @State private var selectedThemeId: String?
     @StateObject private var remotePhotos = WidgetRemotePhotoService()
     @State private var remoteSelectionToken = UUID()
+    @State private var remoteSearch = ""
+    @State private var remoteCategory:String?
     
     private var preferences: UserPreferences? {
         preferencesQuery.first
@@ -110,7 +112,21 @@ struct WidgetAppearanceView: View {
                 }
                 if let catalog=remotePhotos.catalog {
                     Section {
-                        ForEach(catalog.photos) { photo in
+                        HStack(spacing:12) {
+                            Image(systemName:"magnifyingglass").accessibilityHidden(true)
+                            TextField(String(localized:"Search"),text:$remoteSearch)
+                                .accessibilityIdentifier("widget-remote-photo-search")
+                            Menu {
+                                Button(String(localized:"All")) {remoteCategory=nil}
+                                ForEach(catalog.categories,id:\.self) { category in
+                                    Button(catalog.displayCategory(category)) {remoteCategory=category}
+                                }
+                            } label: {
+                                Label(remoteCategory.map(catalog.displayCategory) ?? String(localized:"All"),systemImage:"line.3.horizontal.decrease.circle")
+                                    .lineLimit(1)
+                            }.accessibilityIdentifier("widget-remote-photo-category")
+                        }.listRowBackground(Color.clear)
+                        ForEach(catalog.filteredPhotos(query:remoteSearch,category:remoteCategory)) { photo in
                             remotePhotoRow(photo)
                         }
                     } header: {
@@ -133,6 +149,9 @@ struct WidgetAppearanceView: View {
         #endif
         .task { await remotePhotos.refresh(); await restoreSyncedRemoteSelection() }
         .refreshable { await remotePhotos.refresh(force:true); await restoreSyncedRemoteSelection() }
+        .onChange(of:remotePhotos.catalog?.categories) { _, categories in
+            if let chosen=remoteCategory,categories?.contains(chosen) != true {remoteCategory=nil}
+        }
         .onAppear {
             // Load current selection
             // nil = use app theme (default), "use_intention" = use intention theme, or specific theme name

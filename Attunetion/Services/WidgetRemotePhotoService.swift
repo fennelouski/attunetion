@@ -25,23 +25,27 @@ import Combine
         configuration.timeoutIntervalForResource=20
         configuration.urlCache=nil
         self.session=session ?? URLSession(configuration:configuration,delegate:NoRedirect(),delegateQueue:nil)
-        updateAvailable()
     }
-    private func updateAvailable() {
-        available=Set((catalog?.photos ?? []).filter { WidgetRemoteCatalog.cacheContains($0,container:container) }.map(\.id))
-    }
+    private enum FetchError:Error {case notFound}
+    // Never scan/hash every cached photo at gallery initialization. A visible
+    // row (or the selected cloud-synced photo) checks each file on demand.
     private final class NoRedirect: NSObject,URLSessionTaskDelegate {
         func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,
                         completionHandler:@escaping (URLRequest?)->Void) { completionHandler(nil) }
     }
     private func fetch(_ url:URL,limit:Int,mime:String) async throws -> Data {
-        guard url.scheme=="https",url.host==WidgetRemoteCatalog.base.host,url.absoluteString.hasPrefix(WidgetRemoteCatalog.base.absoluteString) else { throw URLError(.badURL) }
+        let v1Catalog=WidgetRemoteCatalog.base.appendingPathComponent("catalog.json")
+        let imageName=url.lastPathComponent
+        let image = mime=="image/jpeg" && imageName.hasSuffix(".jpg") && WidgetRemoteCatalog.isSHA(String(imageName.dropLast(4))) && url==WidgetRemoteCatalog.base.appendingPathComponent(imageName)
+        guard url.scheme=="https",url.host==WidgetRemoteCatalog.base.host,
+              image || (mime=="application/json" && (url==v1Catalog || url==WidgetRemoteCatalog.catalogV2URL)) else {throw URLError(.badURL)}
         var request=URLRequest(url:url)
         request.setValue(mime,forHTTPHeaderField:"Accept")
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (bytes,response)=try await session.bytes(for:request)
-        guard let http=response as? HTTPURLResponse,http.statusCode==200,http.url==url,
-              http.mimeType==mime,response.expectedContentLength<=Int64(limit) else { throw URLError(.badServerResponse) }
+        guard let http=response as? HTTPURLResponse,http.url==url else {throw URLError(.badServerResponse)}
+        if http.statusCode==404 {throw FetchError.notFound}
+        guard http.statusCode==200,http.mimeType==mime,response.expectedContentLength<=Int64(limit) else {throw URLError(.badServerResponse)}
         var data=Data()
         for try await byte in bytes {
             guard data.count<limit else { throw URLError(.dataLengthExceedsMaximum) }
@@ -54,27 +58,30 @@ import Combine
         let now=Date()
         if !force {
             if let lastAttempt,now.timeIntervalSince(lastAttempt)<60 { return }
-            if catalog != nil,let file=WidgetRemoteCatalog.safeFile("catalog.json",container:container),
-               let modified=try? file.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate,
-               now.timeIntervalSince(modified)>=0,now.timeIntervalSince(modified)<86400 { return }
+            if let catalog,WidgetRemoteCatalog.freshCache(catalog,now:now,container:container) {return}
         }
         refreshing=true;lastAttempt=now;failed=false
         defer { refreshing=false }
         do {
-            let bytes=try await fetch(WidgetRemoteCatalog.base.appendingPathComponent("catalog.json"),limit:WidgetRemoteCatalog.manifestLimit,mime:"application/json")
-            guard let next=WidgetRemoteCatalog.decode(bytes) else { throw URLError(.cannotDecodeContentData) }
-            if let prior=catalog {
-                guard next.revision >= prior.revision,
-                      next.revision != prior.revision || next==prior,
-                      prior.photos.allSatisfy({ old in next.photos.contains(where: { $0.id==old.id && $0.sha256==old.sha256 }) })
-                else { throw URLError(.cannotDecodeContentData) }
+            let bytes:Data,expectedSchema:Int
+            do {
+                bytes=try await fetch(WidgetRemoteCatalog.catalogV2URL,limit:WidgetRemoteCatalog.manifestLimit,mime:"application/json");expectedSchema=2
+            } catch FetchError.notFound {
+                // Only an actual 404 allows an initial legacy catalog. A v2
+                // cache/marker, malformed 200, network/403/5xx never downgrades.
+                guard catalog?.schemaVersion != 2,!WidgetRemoteCatalog.hasV2Cache(container:container) else {throw URLError(.cannotDecodeContentData)}
+                bytes=try await fetch(WidgetRemoteCatalog.base.appendingPathComponent("catalog.json"),limit:WidgetRemoteCatalog.legacyManifestLimit,mime:"application/json");expectedSchema=1
             }
-            try WidgetRemoteCatalog.write(bytes,name:"catalog.json",container:container)
-            catalog=next;updateAvailable()
+            guard let next=WidgetRemoteCatalog.decode(bytes),next.schemaVersion==expectedSchema,
+                  catalog?.accepts(next) != false else {throw URLError(.cannotDecodeContentData)}
+            try WidgetRemoteCatalog.storeCatalog(bytes,catalog:next,container:container)
+            catalog=next;available.formIntersection(Set(next.photos.map(\.id)))
         } catch { if !Task.isCancelled { failed=true } }
     }
     func load(_ photo:WidgetRemotePhoto) async {
-        guard catalog?.photos.contains(photo)==true,!available.contains(photo.id) else { return }
+        guard catalog?.photos.contains(photo)==true else {return}
+        if WidgetRemoteCatalog.cacheContains(photo,container:container) {available.insert(photo.id);return}
+        available.remove(photo.id)
         // List rows are lazy; at most three active downloads. A tap during a
         // preview download waits for that verified file rather than racing it.
         while active.contains(photo.id) || active.count >= 3 {

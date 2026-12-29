@@ -610,10 +610,41 @@ struct WidgetRemoteCatalog: Codable, Equatable {
     let schemaVersion: Int
     let revision: Int
     let photos: [WidgetRemotePhoto]
+    var localizedCategories:[String:[String:String]]? = nil
     static let base = URL(string:"https://attunetion.nathanfennel.com/widget-backgrounds/v1/")!
-    static let manifestLimit = 96_000
+    static let catalogV2URL = URL(string:"https://attunetion.nathanfennel.com/widget-backgrounds/v2/catalog.json")!
+    static let manifestLimit = 512 * 1024
+    static let legacyManifestLimit = 96_000
     static let imageLimit = 200_000
-    static let maxPhotos = 80
+    static let maxPhotos = 720
+    static let legacyMaxPhotos = 80
+    static let v2CacheName="catalog-v2.json"
+    static let v2BackupName="catalog-v2-backup.json"
+    static let v2SeenName="catalog-v2-seen"
+    static func cacheName(schema:Int)->String {schema==2 ? v2CacheName:"catalog.json"}
+    var categories:[String] {Array(Set(photos.map(\.category))).sorted{ $0.localizedStandardCompare($1) == .orderedAscending }}
+    func displayCategory(_ category:String)->String {
+        let values=localizedCategories?[category] ?? [:]
+        for language in Locale.preferredLanguages {
+            if let exact=values[language] {return exact}
+            if let base=language.split(separator:"-").first,let value=values[String(base)] {return value}
+        }
+        return category
+    }
+    func filteredPhotos(query:String,category:String?)->[WidgetRemotePhoto] {
+        let term=query.trimmingCharacters(in:.whitespacesAndNewlines)
+        return photos.filter { p in
+            (category==nil || p.category==category) && (term.isEmpty || p.displayName.localizedStandardContains(term) || p.name.localizedStandardContains(term) || p.category.localizedStandardContains(term) || displayCategory(p.category).localizedStandardContains(term))
+        }
+    }
+    func accepts(_ next:Self)->Bool {
+        guard next.schemaVersion>=schemaVersion,Set(next.photos.map(\.id)).count==next.photos.count else {return false}
+        if next.schemaVersion==schemaVersion {
+            guard next.revision>=revision,next.revision != revision || next==self else {return false}
+        }
+        let map=Dictionary(uniqueKeysWithValues:next.photos.map{($0.id,$0.sha256)})
+        return photos.allSatisfy{map[$0.id]==$0.sha256}
+    }
     static func isRemoteID(_ id:String?) -> Bool {
         guard let id, id.hasPrefix("remote-photo-"), id.count > 13, id.count <= 64 else { return false }
         return id.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
@@ -626,12 +657,19 @@ struct WidgetRemoteCatalog: Codable, Equatable {
     }
     static func decode(_ data:Data) -> Self? {
         guard data.count <= manifestLimit, let catalog=try? JSONDecoder().decode(Self.self,from:data),
-              catalog.schemaVersion == 1, catalog.revision > 0, (1...maxPhotos).contains(catalog.photos.count),
+              [1,2].contains(catalog.schemaVersion),catalog.revision>0,
+              (1...(catalog.schemaVersion==1 ? legacyMaxPhotos:maxPhotos)).contains(catalog.photos.count),
+              data.count <= (catalog.schemaVersion==1 ? legacyManifestLimit:manifestLimit),
               Set(catalog.photos.map(\.id)).count == catalog.photos.count,
               Set(catalog.photos.map(\.sha256)).count == catalog.photos.count else { return nil }
         func clean(_ text:String,limit:Int) -> Bool {
             !text.isEmpty && text.count <= limit && text.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) }
         }
+        let categories=Set(catalog.photos.map(\.category))
+        guard catalog.schemaVersion==2 || catalog.localizedCategories==nil else {return nil}
+        guard (catalog.localizedCategories ?? [:]).allSatisfy({ key,values in
+            categories.contains(key) && values.count<=24 && values.allSatisfy{clean($0.key,limit:24) && clean($0.value,limit:80)}
+        }) else {return nil}
         guard catalog.photos.allSatisfy({ photo in
             isRemoteID(photo.id) && isSHA(photo.sha256) && (1...imageLimit).contains(photo.byteLength) &&
             (512...1280).contains(photo.width) && (512...1280).contains(photo.height) &&
@@ -656,8 +694,51 @@ struct WidgetRemoteCatalog: Codable, Equatable {
               let data=try? Data(contentsOf:file), data.count<=limit else { return nil }
         return data
     }
+    static func hasV2Cache(container:URL?=nil)->Bool {
+        guard let dir=directory(container),let info=try? dir.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey]),info.isDirectory==true,info.isSymbolicLink != true,
+              let names=try? FileManager.default.contentsOfDirectory(atPath:dir.path) else {return false}
+        return !Set([v2CacheName,v2BackupName,v2SeenName]).isDisjoint(with:names)
+    }
+    private static func validV2(_ name:String,container:URL?)->Self? {
+        guard let data=read(name,limit:manifestLimit,container:container),let value=decode(data),value.schemaVersion==2 else {return nil}
+        return value
+    }
     static func cached(container:URL? = nil) -> Self? {
-        read("catalog.json",limit:manifestLimit,container:container).flatMap(decode)
+        let legacy=read("catalog.json",limit:legacyManifestLimit,container:container).flatMap(decode).flatMap{$0.schemaVersion==1 ? $0:nil}
+        if hasV2Cache(container:container) {
+            let primary=validV2(v2CacheName,container:container),backup=validV2(v2BackupName,container:container)
+            let result:Self?
+            switch (primary,backup) {
+            case let (a?,b?):
+                if a.revision>=b.revision {result=b.accepts(a) ? a:nil}
+                else {result=a.accepts(b) ? b:nil}
+            case let (a?,nil):result=a
+            case let (nil,b?):result=b
+            case (nil,nil):result=nil
+            }
+            // A damaged or conflicting v2 cache must not silently become v1.
+            guard let result,legacy?.accepts(result) != false else {return nil};return result
+        }
+        return legacy
+    }
+    static func freshCache(_ catalog:Self,now:Date,container:URL?=nil)->Bool {
+        let name=cacheName(schema:catalog.schemaVersion)
+        guard let file=safeFile(name,container:container),let modified=try? file.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate,
+              now.timeIntervalSince(modified)>=0,now.timeIntervalSince(modified)<86400,
+              read(name,limit:manifestLimit,container:container).flatMap(decode)==catalog else {return false}
+        // If a valid backup rescued a corrupt primary, try the network now.
+        if catalog.schemaVersion==2 {return validV2(v2BackupName,container:container)==catalog}
+        return !hasV2Cache(container:container)
+    }
+    static func storeCatalog(_ data:Data,catalog:Self,container:URL?=nil)throws {
+        guard decode(data)==catalog else {throw CocoaError(.fileWriteUnknown)}
+        if catalog.schemaVersion==2 {
+            // Backup first, then primary. Either atomic write remains usable;
+            // reading resolves only compatible revisions, never a v1 downgrade.
+            try write(Data([2]),name:v2SeenName,container:container)
+            try write(data,name:v2BackupName,container:container)
+            try write(data,name:v2CacheName,container:container)
+        } else {guard !hasV2Cache(container:container) else {throw CocoaError(.fileWriteUnknown)};try write(data,name:"catalog.json",container:container)}
     }
     static func verify(_ data:Data,photo:WidgetRemotePhoto) -> Bool {
         guard data.count == photo.byteLength, hash(data) == photo.sha256,
@@ -701,13 +782,16 @@ struct WidgetRemoteCatalog: Codable, Equatable {
         return verify(data,photo:photo)
     }
     static func write(_ data:Data,name:String,container:URL?=nil) throws {
-        guard let dir=directory(container),name=="catalog.json" || (name.hasSuffix(".jpg") && isSHA(String(name.dropLast(4)))) else { throw CocoaError(.fileWriteInvalidFileName) }
+        let catalogs:Set<String>=["catalog.json",v2CacheName,v2BackupName,v2SeenName]
+        guard let dir=directory(container),catalogs.contains(name) || (name.hasSuffix(".jpg") && isSHA(String(name.dropLast(4)))) else {throw CocoaError(.fileWriteInvalidFileName)}
+        guard data.count <= (catalogs.contains(name) ? (name=="catalog.json" ? legacyManifestLimit:manifestLimit):imageLimit),
+              name != v2SeenName || data==Data([2]) else {throw CocoaError(.fileWriteOutOfSpace)}
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
         let info=try dir.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])
         guard info.isDirectory==true,info.isSymbolicLink != true else { throw CocoaError(.fileWriteUnknown) }
         let file=dir.appendingPathComponent(name)
         if let info=try? file.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey]), info.isSymbolicLink==true { throw CocoaError(.fileWriteUnknown) }
-        if name != "catalog.json" && !FileManager.default.fileExists(atPath:file.path) {
+        if !catalogs.contains(name) && !FileManager.default.fileExists(atPath:file.path) {
             let count=try FileManager.default.contentsOfDirectory(atPath:dir.path).filter{ $0.hasSuffix(".jpg") }.count
             guard count<maxPhotos else { throw CocoaError(.fileWriteOutOfSpace) }
         }
