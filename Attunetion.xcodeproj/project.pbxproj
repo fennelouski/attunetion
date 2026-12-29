@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F06100012F00000000000005 /* WidgetEditorialPhotos in Resources */ = {isa = PBXBuildFile; fileRef = F06100012F00000000000008 /* WidgetEditorialPhotos */; };
+		F06100012F00000000000006 /* WidgetEditorialPhotos in Resources */ = {isa = PBXBuildFile; fileRef = F06100012F00000000000008 /* WidgetEditorialPhotos */; };
+		F06100012F00000000000007 /* WidgetEditorialPhotos in Resources */ = {isa = PBXBuildFile; fileRef = F06100012F00000000000008 /* WidgetEditorialPhotos */; };
+
 		F06100012F00000000000003 /* WidgetEditorialDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06100012F00000000000004 /* WidgetEditorialDesign.swift */; };
 		F06100012F00000000000001 /* IntentionPeriod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06100012F00000000000002 /* IntentionPeriod.swift */; };
 		80A64A532EDF5F0700C98A14 /* IntentionWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 80A64A422EDF5F0700C98A14 /* IntentionWidget.appex */; platformFilters = (ios, xros, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -70,6 +74,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F06100012F00000000000008 /* WidgetEditorialPhotos */ = {isa = PBXFileReference; lastKnownFileType = folder; path = WidgetEditorialPhotos; sourceTree = SOURCE_ROOT; };
 		F06100012F00000000000004 /* WidgetEditorialDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attunetion/Utilities/WidgetEditorialDesign.swift; sourceTree = SOURCE_ROOT; };
 		F06100012F00000000000002 /* IntentionPeriod.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attunetion/Services/IntentionPeriod.swift; sourceTree = SOURCE_ROOT; };
 		80A64A132EDF5F0600C98A14 /* Attunetion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Attunetion.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -179,6 +184,7 @@
 				80A64A272EDF5F0700C98A14 /* AttunetionTests */,
 				80A64A312EDF5F0700C98A14 /* AttunetionUITests */,
 				80A64A432EDF5F0700C98A14 /* IntentionWidget */,
+				F06100012F00000000000008 /* WidgetEditorialPhotos */,
 				80A64A142EDF5F0600C98A14 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -383,6 +389,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F06100012F00000000000005 /* WidgetEditorialPhotos in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -404,6 +411,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F06100012F00000000000006 /* WidgetEditorialPhotos in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -411,6 +419,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F06100012F00000000000007 /* WidgetEditorialPhotos in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

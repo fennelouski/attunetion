@@ -25,10 +25,11 @@ struct WidgetAppearanceView: View {
         let selectionID: String?
         let name: String
         let theme: ThemeData?
+        var credit: String? = nil
         var id: String { selectionID ?? "use_app" }
     }
     // Widget theme options
-    private var widgetThemes: [ThemeChoice] {
+    private var matchingChoices: [ThemeChoice] {
         var themes: [ThemeChoice] = []
         
         // First option: Use App Theme (nil = default)
@@ -58,61 +59,57 @@ struct WidgetAppearanceView: View {
             return data
         }
         themes.append(ThemeChoice(selectionID: "use_intention", name: String(localized: "Use Intention Theme"), theme: intentionTheme ?? themes.first?.theme))
-        themes.append(ThemeChoice(selectionID: "ocean", name: String(localized: "Ocean"), theme: WidgetTheme.ocean))
-        themes.append(ThemeChoice(selectionID: "sunset", name: String(localized: "Sunset"), theme: WidgetTheme.sunset))
-        themes.append(ThemeChoice(selectionID: "forest", name: String(localized: "Forest"), theme: WidgetTheme.forest))
-        themes.append(ThemeChoice(selectionID: "minimal", name: String(localized: "Minimal"), theme: WidgetTheme.minimal))
-        themes.append(ThemeChoice(selectionID: "midnight", name: String(localized: "Midnight"), theme: WidgetTheme.midnight))
-        themes.append(ThemeChoice(selectionID: "linen", name: String(localized: "Linen"), theme: WidgetTheme.linen))
-        themes.append(ThemeChoice(selectionID: "clay", name: String(localized: "Clay"), theme: WidgetTheme.clay))
-        themes.append(ThemeChoice(selectionID: "dawn", name: String(localized: "Dawn"), theme: WidgetTheme.dawn))
-
         return themes
     }
-    
+
+    private var illustratedChoices: [ThemeChoice] {
+        [
+            ThemeChoice(selectionID:"ocean",name:String(localized:"Ocean"),theme:WidgetTheme.ocean),
+            ThemeChoice(selectionID:"sunset",name:String(localized:"Sunset"),theme:WidgetTheme.sunset),
+            ThemeChoice(selectionID:"forest",name:String(localized:"Forest"),theme:WidgetTheme.forest),
+            ThemeChoice(selectionID:"minimal",name:String(localized:"Minimal"),theme:WidgetTheme.minimal),
+            ThemeChoice(selectionID:"midnight",name:String(localized:"Midnight"),theme:WidgetTheme.midnight),
+            ThemeChoice(selectionID:"linen",name:String(localized:"Linen"),theme:WidgetTheme.linen),
+            ThemeChoice(selectionID:"clay",name:String(localized:"Clay"),theme:WidgetTheme.clay),
+            ThemeChoice(selectionID:"dawn",name:String(localized:"Dawn"),theme:WidgetTheme.dawn),
+        ]
+    }
+
+    private var photographicChoices: [ThemeChoice] {
+        WidgetBundledPhoto.all.map { photo in
+            let name:String
+            switch photo.id {
+            case "photo-misty-forest": name=String(localized:"Misty forest")
+            case "photo-quiet-coast": name=String(localized:"Quiet coast")
+            case "photo-rainy-window": name=String(localized:"Rainy window")
+            case "photo-mountain-dawn": name=String(localized:"Mountain dawn")
+            case "photo-ripples": name=String(localized:"Pastel water")
+            case "photo-golden-peaks": name=String(localized:"Golden peaks")
+            case "photo-stars": name=String(localized:"Starry ridge")
+            case "photo-sandstone": name=String(localized:"Sandstone")
+            case "photo-pine": name=String(localized:"Pine needles")
+            default: name=String(localized:"Stone reflection")
+            }
+            return ThemeChoice(selectionID:photo.id,name:name,theme:photo.theme,
+                               credit:photo.generated ? String(localized:"Generated photograph") : "Nathan Fennel")
+        }
+    }
+
     var body: some View {
         ZStack {
             AppBackground(themeManager: themeManager)
             
             List {
-                Section {
-                    ForEach(widgetThemes) { themeOption in
-                        Button(action: {
-                            #if os(iOS)
-                            HapticFeedback.light()
-                            #endif
-                            selectedThemeId = themeOption.selectionID
-                            saveWidgetTheme(themeOption.selectionID)
-                            // Reload widgets
-                            #if os(iOS)
-                            WidgetCenter.shared.reloadAllTimelines()
-                            #endif
-                        }) {
-                            Group {
-                                if dynamicTypeSize.isAccessibilitySize {
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        choiceLabel(themeOption)
-                                        choicePreview(themeOption)
-                                    }
-                                } else {
-                                    HStack(spacing: 16) {
-                                        choicePreview(themeOption)
-                                        choiceLabel(themeOption)
-                                    }
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-                        .buttonStyle(.plain)
-                        .listRowBackground(Color.clear)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(themeOption.name)
-                        .accessibilityValue(selectedThemeId == themeOption.selectionID ? String(localized: "Selected") : "")
-                    }
-                } header: {
-                    ThemedSectionHeader(text: "Widget Appearance", themeManager: themeManager)
+                Section { choiceRows(matchingChoices) } header: {
+                    ThemedSectionHeader(text:String(localized:"Widget Appearance"),themeManager:themeManager)
+                }
+                Section { choiceRows(photographicChoices) } header: {
+                    ThemedSectionHeader(text:String(localized:"Photographic backgrounds"),themeManager:themeManager)
+                }
+                Section { choiceRows(illustratedChoices) } header: {
+                    ThemedSectionHeader(text:String(localized:"Illustrated backgrounds"),themeManager:themeManager)
                 } footer: {
-                    ThemedSectionFooter(text: "Choose how your widget looks. Changes apply to all widget sizes.", themeManager: themeManager)
+                    ThemedSectionFooter(text:String(localized:"Choose how your widget looks. Changes apply to all widget sizes."),themeManager:themeManager)
                 }
             }
             .listStyle(.plain)
@@ -134,6 +131,33 @@ struct WidgetAppearanceView: View {
         }
     }
     
+    private func choiceRows(_ choices:[ThemeChoice]) -> some View {
+        ForEach(choices) { themeOption in
+            Button {
+                #if os(iOS)
+                HapticFeedback.light()
+                #endif
+                selectedThemeId = themeOption.selectionID
+                saveWidgetTheme(themeOption.selectionID)
+                #if os(iOS)
+                WidgetCenter.shared.reloadAllTimelines()
+                #endif
+            } label: {
+                Group {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(alignment:.leading,spacing:12) { choiceLabel(themeOption);choicePreview(themeOption) }
+                    } else {
+                        HStack(spacing:16) { choicePreview(themeOption);choiceLabel(themeOption) }
+                    }
+                }.padding(.vertical,4)
+            }
+            .buttonStyle(.plain).listRowBackground(Color.clear)
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel([themeOption.name,themeOption.credit].compactMap{$0}.joined(separator:", "))
+            .accessibilityValue(selectedThemeId==themeOption.selectionID ? String(localized:"Selected"):"")
+        }
+    }
+
     @ViewBuilder
     private func choicePreview(_ option: ThemeChoice) -> some View {
         Group {
@@ -163,6 +187,9 @@ struct WidgetAppearanceView: View {
                     Text(String(localized: "Widget matches your intention's theme"))
                         .font(.footnote)
                         .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
+                } else if let credit=option.credit {
+                    Text(credit).font(.footnote)
+                        .foregroundColor(themeManager.secondaryTextColor(for:colorScheme).toSwiftUIColor())
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -191,9 +218,7 @@ struct WidgetAppearanceView: View {
             WidgetDataService.shared.updateWidgetThemePreference(nil)
         } else {
             // Use selected preset theme
-            if let themeOption = widgetThemes.first(where: { $0.selectionID == themeId }) {
-                WidgetDataService.shared.updateWidgetThemePreference(themeOption.theme)
-            }
+            WidgetDataService.shared.updateWidgetThemePreference(WidgetTheme.preset(for:themeId))
         }
         
         try? prefsRepo.update(prefs)

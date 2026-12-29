@@ -50,6 +50,50 @@ struct WidgetRGB: Equatable {
     static let white = Self(1,1,1), black = Self(0,0,0)
 }
 
+/// Approved offline image options. ID is persisted in the existing theme
+/// preference; photos never require a URL, user photo access, or a request.
+/// The exact bundled JPEGs are graded for pure black/white ink, then checked
+/// pixel-by-pixel after compression (including every possible family crop).
+struct WidgetBundledPhoto: Identifiable {
+    let id: String
+    let backgroundHex: String
+    let darkInk: Bool
+    let generated: Bool
+    let horizontalAnchor: CGFloat
+    let verticalAnchor: CGFloat
+    var theme: ThemeData { ThemeData(backgroundColor:backgroundHex,textColor:darkInk ? "#000000":"#FFFFFF",accentColor:nil,fontName:nil,styleID:id) }
+    static let all: [Self] = [
+        .init(id:"photo-misty-forest",backgroundHex:"#14332B",darkInk:false,generated:true,horizontalAnchor:0.72,verticalAnchor:0.83),
+        .init(id:"photo-quiet-coast",backgroundHex:"#CEDAE5",darkInk:true,generated:true,horizontalAnchor:0.5,verticalAnchor:1),
+        .init(id:"photo-rainy-window",backgroundHex:"#392517",darkInk:false,generated:true,horizontalAnchor:0.80,verticalAnchor:0.82),
+        .init(id:"photo-mountain-dawn",backgroundHex:"#30243D",darkInk:false,generated:true,horizontalAnchor:0.5,verticalAnchor:0.90),
+        .init(id:"photo-ripples",backgroundHex:"#D7CCD2",darkInk:true,generated:false,horizontalAnchor:0.5,verticalAnchor:0.5),
+        .init(id:"photo-golden-peaks",backgroundHex:"#302B23",darkInk:false,generated:false,horizontalAnchor:0.5,verticalAnchor:0.58),
+        .init(id:"photo-stars",backgroundHex:"#101F29",darkInk:false,generated:false,horizontalAnchor:0.5,verticalAnchor:0.72),
+        .init(id:"photo-sandstone",backgroundHex:"#E3C0AD",darkInk:true,generated:false,horizontalAnchor:0.5,verticalAnchor:0.5),
+        .init(id:"photo-pine",backgroundHex:"#25372D",darkInk:false,generated:false,horizontalAnchor:0.50,verticalAnchor:0.62),
+        .init(id:"photo-rock-spires",backgroundHex:"#303031",darkInk:false,generated:false,horizontalAnchor:0.5,verticalAnchor:0.55),
+    ]
+    static func find(_ id: String?) -> Self? { guard let id else { return nil }; return all.first { $0.id == id } }
+    func image(resourceDirectory:URL? = nil, targetSize:CGSize? = nil, displayScale:CGFloat = 1) -> CGImage? {
+        // Directory injection exists solely for the standalone host visual proof.
+        // The shipping app and widget use the same local resource folder.
+        guard let file = resourceDirectory?.appendingPathComponent(id+".jpg") ?? Bundle.main.url(forResource:id,withExtension:"jpg",subdirectory:"WidgetEditorialPhotos"),
+              let size = try? file.resourceValues(forKeys:[.fileSizeKey]), (size.fileSize ?? Int.max) <= 350_000,
+              let source = CGImageSourceCreateWithURL(file as CFURL,[kCGImageSourceShouldCache:false] as CFDictionary) else { return nil }
+        var maxPixels = 1280
+        if let targetSize, targetSize.width>0,targetSize.height>0,targetSize.width.isFinite,targetSize.height.isFinite,displayScale.isFinite,displayScale>0,
+           let props=CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString:Any],
+           let sourceWidth=props[kCGImagePropertyPixelWidth] as? CGFloat, let sourceHeight=props[kCGImagePropertyPixelHeight] as? CGFloat,
+           sourceWidth>0,sourceHeight>0 {
+            let scale=min(4,displayScale)
+            let needed=max(targetSize.width*scale/sourceWidth,targetSize.height*scale/sourceHeight)*max(sourceWidth,sourceHeight)
+            maxPixels=min(1280,max(128,Int(ceil(needed))))
+        }
+        return CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:maxPixels,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)
+    }
+}
+
 struct WidgetTheme {
     // The historic five IDs and their original colors remain exact. Artwork uses
     // a tailored tonal field above those colors; old saved triples still migrate.
@@ -62,7 +106,7 @@ struct WidgetTheme {
     static let clay = ThemeData(backgroundColor: "#673A35", textColor: "#FFF2DD", accentColor: "#D99272", fontName: nil, styleID: "clay")
     static let dawn = ThemeData(backgroundColor: "#EAD8D9", textColor: "#41354C", accentColor: "#9587B2", fontName: nil, styleID: "dawn")
     static let presets = [ocean, sunset, forest, minimal, midnight, linen, clay, dawn]
-    static func preset(for id: String?) -> ThemeData? { guard let id else { return nil }; return presets.first { $0.styleID == id } }
+    static func preset(for id: String?) -> ThemeData? { guard let id else { return nil }; return presets.first { $0.styleID == id } ?? WidgetBundledPhoto.find(id)?.theme }
     static func style(for theme: ThemeData) -> String {
         if let styleID = theme.styleID { return preset(for: styleID)?.styleID ?? "custom" }
         // Pre-upgrade payloads did not encode preset identity. Match all three
@@ -86,6 +130,15 @@ struct WidgetEditorialPalette {
     init(theme: ThemeData) {
         let style = WidgetTheme.style(for: theme)
         self.style = style
+        if let photograph = WidgetBundledPhoto.find(style) {
+            // Fixed ink is paired with the independently verified luminance
+            // envelope of the exact bundled photograph. A corrupt preference
+            // cannot place arbitrary low-contrast custom ink on this image.
+            self.field = WidgetRGB(hex:photograph.backgroundHex) ?? .black
+            self.ink = photograph.darkInk ? .black:.white
+            self.accent = self.ink
+            return
+        }
         let custom = WidgetRGB(hex: theme.backgroundColor) ?? WidgetRGB.black
         let artField: [String:String] = ["ocean":"#18364D", "sunset":"#F6DCA4", "forest":"#143D32", "minimal":"#F5F4F0", "midnight":"#101B36", "linen":"#F4E6CB", "clay":"#673A35", "dawn":"#EAD8D9"]
         let original = artField[style].flatMap(WidgetRGB.init(hex:)) ?? custom
@@ -204,22 +257,51 @@ struct WidgetEditorialArtwork: View {
     let theme: ThemeData
     let phase: WidgetDayPhase
     var allowsCachedPhoto = true
+    var usesSystemBackground = false
+    var photoResourceDirectory: URL? = nil
+    @Environment(\.displayScale) private var displayScale
     private var palette: WidgetEditorialPalette { .init(theme: theme) }
     var body: some View {
         ZStack {
-            palette.field.color
-            if allowsCachedPhoto, let picture = WidgetCachedArtwork.image(for: theme), theme.attributionText?.isEmpty != true, theme.attributionText != nil {
-                GeometryReader { proxy in
-                    Image(decorative: picture, scale: 1).resizable().scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height).clipped()
-                }
-                .opacity(WidgetEditorialPalette.photoOpacity)
+            if usesSystemBackground {
+                // Clear/tinted Home Screen keeps system ink; a full-color
+                // photograph must never sit beneath the system's replacement ink.
+                Color.clear
             } else {
-                Canvas { context, size in paint(context, size) }
-                    .opacity(WidgetEditorialPalette.artOpacity)
+                palette.field.color
+                if let asset = WidgetBundledPhoto.find(theme.styleID) {
+                    bundledPhoto(asset)
+                } else if allowsCachedPhoto, let picture = WidgetCachedArtwork.image(for: theme), theme.attributionText?.isEmpty != true, theme.attributionText != nil {
+                    GeometryReader { proxy in
+                        Image(decorative: picture, scale: 1).resizable().scaledToFill()
+                            .frame(width: proxy.size.width, height: proxy.size.height).clipped()
+                    }
+                    .opacity(WidgetEditorialPalette.photoOpacity)
+                } else {
+                    Canvas { context, size in paint(context, size) }
+                        .opacity(WidgetEditorialPalette.artOpacity)
+                }
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private func bundledPhoto(_ asset:WidgetBundledPhoto) -> some View {
+        GeometryReader { proxy in
+            if proxy.size.width>0,proxy.size.height>0,proxy.size.width.isFinite,proxy.size.height.isFinite,
+               let image=asset.image(resourceDirectory:photoResourceDirectory,targetSize:proxy.size,displayScale:displayScale) {
+                let sourceWidth=CGFloat(image.width), sourceHeight=CGFloat(image.height)
+                let scale=max(proxy.size.width/sourceWidth,proxy.size.height/sourceHeight)
+                let width=sourceWidth*scale, height=sourceHeight*scale
+                // Physical crop anchors preserve the important detail when a
+                // square composition is shown as wide medium or portrait large.
+                // No lateral mirroring when content switches to RTL.
+                Image(decorative:image,scale:1).resizable()
+                    .frame(width:width,height:height)
+                    .position(x:width/2+(proxy.size.width-width)*asset.horizontalAnchor,
+                              y:height/2+(proxy.size.height-height)*asset.verticalAnchor)
+            }
+        }.clipped()
     }
 
     private func paint(_ original: GraphicsContext, _ size: CGSize) {

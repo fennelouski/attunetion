@@ -48,17 +48,19 @@ struct IntentionEditorialWidget: View {
     }
     var body: some View {
         let phase = WidgetDayPhase(date:entry.date)
+        let systemInk = renderingMode != .fullColor || !showsBackground
+        let artPhase = (reduceMotion || systemInk || WidgetBundledPhoto.find(theme.styleID) != nil) ? WidgetDayPhase.day : phase
         let scopeInterval = entry.intention.flatMap { scope?.interval(containing:$0.scopeDate) }
         // On iOS 17 WidgetKit provides the margins. No second inset is added.
         WidgetEditorialCard(text:entry.intention?.text ?? placeholder,scopeTitle:scopeInfo.0,scopeIcon:scopeInfo.1,
             dateLabel:dateLabel,quote:entry.intention?.quote,interval:scopeInterval,date:entry.date,theme:theme,size:size,
-            usesSystemInk:renderingMode != .fullColor || !showsBackground,isEmpty:entry.intention == nil)
+            usesSystemInk:systemInk,isEmpty:entry.intention == nil)
             .widgetURL(url)
             .containerBackground(for:.widget) {
-                WidgetEditorialArtwork(theme:theme,phase:reduceMotion ? .day:phase,allowsCachedPhoto:size != .small && !dynamicTypeSize.isAccessibilitySize && renderingMode == .fullColor && showsBackground)
-                    .id(reduceMotion ? WidgetDayPhase.day : phase)
+                WidgetEditorialArtwork(theme:theme,phase:artPhase,allowsCachedPhoto:size != .small && !dynamicTypeSize.isAccessibilitySize && !systemInk,usesSystemBackground:systemInk)
+                    .id(artPhase)
                     .transition(.opacity)
-                    .animation(reduceMotion ? nil : .easeInOut(duration:0.6), value:reduceMotion ? WidgetDayPhase.day : phase)
+                    .animation(reduceMotion ? nil : .easeInOut(duration:0.6), value:artPhase)
             }
     }
 }
