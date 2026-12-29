@@ -35,7 +35,7 @@ struct IntentionWidgetProvider: TimelineProvider {
                 theme = ThemeData(backgroundColor: background, textColor: text,
                     accentColor: record.accentColor, fontName: record.fontName, styleID: record.widgetStyleID,
                     backgroundImageURL: record.backgroundImageURL, attributionText: record.attributionText,
-                    attributionURL: record.attributionURL, cachedImageKey: record.cachedImageKey)
+                    attributionURL: record.attributionURL, cachedImageKey: record.cachedImageKey, remotePhotoSHA256:record.remotePhotoSHA256)
             } else {
                 theme = WidgetTheme.ocean
             }

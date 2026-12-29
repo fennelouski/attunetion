@@ -94,7 +94,7 @@ class WidgetDataService {
                let background = record.backgroundColor, let text = record.textColor {
                 return ThemeData(backgroundColor: background, textColor: text, accentColor: record.accentColor,
                                  fontName: record.fontName, styleID: record.widgetStyleID, backgroundImageURL: record.backgroundImageURL,
-                                 attributionText: record.attributionText, attributionURL: record.attributionURL, cachedImageKey: record.cachedImageKey)
+                                 attributionText: record.attributionText, attributionURL: record.attributionURL, cachedImageKey: record.cachedImageKey, remotePhotoSHA256:record.remotePhotoSHA256)
             }
             if let fallback = userDefaults.data(forKey: "widgetFallbackThemeV2"), let theme = try? JSONDecoder().decode(ThemeData.self, from: fallback) { return theme }
             // Old snapshots with no chosen current record must not leak the

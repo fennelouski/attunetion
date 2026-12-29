@@ -69,6 +69,7 @@ struct IntentionWidgetRecord: Codable {
     var attributionText: String? = nil
     var attributionURL: String? = nil
     var cachedImageKey: String? = nil
+    var remotePhotoSHA256: String? = nil
 
     static func current(from records: [Self], at date: Date, calendar: Calendar = .current) -> Self? {
         for scope in IntentionScope.allCases {

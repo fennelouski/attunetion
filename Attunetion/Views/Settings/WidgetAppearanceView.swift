@@ -16,6 +16,8 @@ struct WidgetAppearanceView: View {
     @EnvironmentObject var themeManager: AppThemeManager
     @Query private var preferencesQuery: [UserPreferences]
     @State private var selectedThemeId: String?
+    @StateObject private var remotePhotos = WidgetRemotePhotoService()
+    @State private var remoteSelectionToken = UUID()
     
     private var preferences: UserPreferences? {
         preferencesQuery.first
@@ -106,6 +108,15 @@ struct WidgetAppearanceView: View {
                 Section { choiceRows(photographicChoices) } header: {
                     ThemedSectionHeader(text:String(localized:"Photographic backgrounds"),themeManager:themeManager)
                 }
+                if let catalog=remotePhotos.catalog {
+                    Section {
+                        ForEach(catalog.photos) { photo in
+                            remotePhotoRow(photo)
+                        }
+                    } header: {
+                        ThemedSectionHeader(text:String(localized:"Photographic backgrounds"),themeManager:themeManager)
+                    }
+                }
                 Section { choiceRows(illustratedChoices) } header: {
                     ThemedSectionHeader(text:String(localized:"Illustrated backgrounds"),themeManager:themeManager)
                 } footer: {
@@ -120,6 +131,8 @@ struct WidgetAppearanceView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .task { await remotePhotos.refresh(); await restoreSyncedRemoteSelection() }
+        .refreshable { await remotePhotos.refresh(force:true); await restoreSyncedRemoteSelection() }
         .onAppear {
             // Load current selection
             // nil = use app theme (default), "use_intention" = use intention theme, or specific theme name
@@ -131,12 +144,59 @@ struct WidgetAppearanceView: View {
         }
     }
     
+    private func remotePhotoRow(_ photo:WidgetRemotePhoto) -> some View {
+        let ready=remotePhotos.available.contains(photo.id)
+        let option=ThemeChoice(selectionID:photo.id,name:photo.displayName,theme:photo.theme,credit:String(localized:"Generated photograph"))
+        return Button {
+            let token=UUID()
+            remoteSelectionToken=token
+            Task {
+                await remotePhotos.load(photo)
+                guard remoteSelectionToken==token,remotePhotos.available.contains(photo.id) else { return }
+                selectedThemeId=photo.id
+                saveWidgetTheme(photo.id)
+                #if os(iOS)
+                WidgetCenter.shared.reloadAllTimelines()
+                #endif
+            }
+        } label: {
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment:.leading,spacing:12) { choiceLabel(option);choicePreview(option) }
+                } else {
+                    HStack(spacing:16) {
+                        choicePreview(option)
+                        choiceLabel(option)
+                        if !ready { Image(systemName:"arrow.down.circle").accessibilityHidden(true) }
+                    }
+                }
+            }.padding(.vertical,4)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+        .accessibilityLabel(option.name)
+        .accessibilityValue(selectedThemeId==photo.id ? String(localized:"Selected"):"")
+        .task(id:photo.sha256) { await remotePhotos.load(photo) }
+    }
+
+    private func restoreSyncedRemoteSelection() async {
+        guard let id=preferences?.widgetThemeId,let photo=remotePhotos.catalog?.photos.first(where: { $0.id==id }) else { return }
+        await remotePhotos.load(photo)
+        guard preferences?.widgetThemeId==id,remotePhotos.available.contains(id) else { return }
+        // Keep the cloud-synced identifier; refresh only its verified local snapshot.
+        WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext:modelContext)
+        #if os(iOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+    }
+
     private func choiceRows(_ choices:[ThemeChoice]) -> some View {
         ForEach(choices) { themeOption in
             Button {
                 #if os(iOS)
                 HapticFeedback.light()
                 #endif
+                remoteSelectionToken=UUID()
                 selectedThemeId = themeOption.selectionID
                 saveWidgetTheme(themeOption.selectionID)
                 #if os(iOS)

@@ -99,7 +99,7 @@ extension WidgetDataService {
                 backgroundColor: theme.backgroundColor, textColor: theme.textColor,
                 accentColor: theme.accentColor, fontName: item.customFont ?? theme.fontName, createdAt: item.createdAt,
                 widgetStyleID: theme.styleID, backgroundImageURL: theme.backgroundImageURL,
-                attributionText: theme.attributionText, attributionURL: theme.attributionURL, cachedImageKey: theme.cachedImageKey)
+                attributionText: theme.attributionText, attributionURL: theme.attributionURL, cachedImageKey: theme.cachedImageKey, remotePhotoSHA256:theme.remotePhotoSHA256)
         })
         
         // Preserve the explicit chosen widget intention across appearance edits.
@@ -154,6 +154,6 @@ extension WidgetDataService {
             backgroundColor: theme.backgroundColor, textColor: theme.textColor,
             accentColor: theme.accentColor, fontName: intention.customFont ?? theme.fontName,
             createdAt: intention.createdAt, widgetStyleID: theme.styleID, backgroundImageURL: theme.backgroundImageURL,
-            attributionText: theme.attributionText, attributionURL: theme.attributionURL, cachedImageKey: theme.cachedImageKey)
+            attributionText: theme.attributionText, attributionURL: theme.attributionURL, cachedImageKey: theme.cachedImageKey, remotePhotoSHA256:theme.remotePhotoSHA256)
     }
 }

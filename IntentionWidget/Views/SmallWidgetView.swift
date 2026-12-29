@@ -49,7 +49,7 @@ struct IntentionEditorialWidget: View {
     var body: some View {
         let phase = WidgetDayPhase(date:entry.date)
         let systemInk = renderingMode != .fullColor || !showsBackground
-        let artPhase = (reduceMotion || systemInk || WidgetBundledPhoto.find(theme.styleID) != nil) ? WidgetDayPhase.day : phase
+        let artPhase = (reduceMotion || systemInk || WidgetBundledPhoto.find(theme.styleID) != nil || WidgetRemoteCatalog.isRemoteID(theme.styleID)) ? WidgetDayPhase.day : phase
         let scopeInterval = entry.intention.flatMap { scope?.interval(containing:$0.scopeDate) }
         // On iOS 17 WidgetKit provides the margins. No second inset is added.
         WidgetEditorialCard(text:entry.intention?.text ?? placeholder,scopeTitle:scopeInfo.0,scopeIcon:scopeInfo.1,

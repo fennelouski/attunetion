@@ -17,6 +17,7 @@ struct ThemeData: Codable, Equatable {
     var attributionText: String? = nil
     var attributionURL: String? = nil
     var cachedImageKey: String? = nil
+    var remotePhotoSHA256: String? = nil
 
     static func mock() -> Self { WidgetTheme.forest }
 }
@@ -106,9 +107,12 @@ struct WidgetTheme {
     static let clay = ThemeData(backgroundColor: "#673A35", textColor: "#FFF2DD", accentColor: "#D99272", fontName: nil, styleID: "clay")
     static let dawn = ThemeData(backgroundColor: "#EAD8D9", textColor: "#41354C", accentColor: "#9587B2", fontName: nil, styleID: "dawn")
     static let presets = [ocean, sunset, forest, minimal, midnight, linen, clay, dawn]
-    static func preset(for id: String?) -> ThemeData? { guard let id else { return nil }; return presets.first { $0.styleID == id } ?? WidgetBundledPhoto.find(id)?.theme }
+    static func preset(for id: String?) -> ThemeData? { guard let id else { return nil }; return presets.first { $0.styleID == id } ?? WidgetBundledPhoto.find(id)?.theme ?? WidgetRemoteCatalog.cached()?.photos.first(where: { $0.id == id })?.theme }
     static func style(for theme: ThemeData) -> String {
-        if let styleID = theme.styleID { return preset(for: styleID)?.styleID ?? "custom" }
+        if let styleID = theme.styleID {
+            if WidgetRemoteCatalog.isRemoteID(styleID) { return styleID }
+            return preset(for: styleID)?.styleID ?? "custom"
+        }
         // Pre-upgrade payloads did not encode preset identity. Match all three
         // colors exactly, never infer from one similar color or from language.
         guard theme.fontName == nil, theme.backgroundImageURL == nil else { return "custom" }
@@ -130,6 +134,10 @@ struct WidgetEditorialPalette {
     init(theme: ThemeData) {
         let style = WidgetTheme.style(for: theme)
         self.style = style
+        if WidgetRemoteCatalog.isRemoteID(style) {
+            self.field = WidgetRGB(0.08,0.10,0.12); self.ink = .white; self.accent = .white
+            return
+        }
         if let photograph = WidgetBundledPhoto.find(style) {
             // Fixed ink is paired with the independently verified luminance
             // envelope of the exact bundled photograph. A corrupt preference
@@ -271,6 +279,11 @@ struct WidgetEditorialArtwork: View {
                 palette.field.color
                 if let asset = WidgetBundledPhoto.find(theme.styleID) {
                     bundledPhoto(asset)
+                } else if WidgetRemoteCatalog.isRemoteID(theme.styleID), let picture = WidgetRemoteCatalog.image(for:theme) {
+                    GeometryReader { proxy in
+                        Image(decorative: picture, scale: 1).resizable().scaledToFill()
+                            .frame(width: proxy.size.width, height: proxy.size.height).clipped()
+                    }
                 } else if allowsCachedPhoto, let picture = WidgetCachedArtwork.image(for: theme), theme.attributionText?.isEmpty != true, theme.attributionText != nil {
                     GeometryReader { proxy in
                         Image(decorative: picture, scale: 1).resizable().scaledToFill()
@@ -567,5 +580,137 @@ struct WidgetEditorialCard: View {
         .frame(width:width,height:height,alignment:.leading)
         .accessibilityElement(children:.ignore).accessibilityLabel(Text(verbatim:text))
         .privacySensitive()
+    }
+}
+
+// Public static catalog. Shared code is also compiled into the widget; the
+// extension only reads the atomic App Group files, never makes a request.
+struct WidgetRemotePhoto: Codable, Equatable, Identifiable {
+    let id: String
+    let name: String
+    let category: String
+    let localizedNames: [String:String]?
+    let sha256: String
+    let byteLength: Int
+    let width: Int
+    let height: Int
+    var theme: ThemeData {
+        ThemeData(backgroundColor:"#141A1F",textColor:"#FFFFFF",accentColor:nil,fontName:nil,styleID:id,remotePhotoSHA256:sha256)
+    }
+    var displayName: String {
+        for language in Locale.preferredLanguages {
+            if let exact = localizedNames?[language] { return exact }
+            if let base = language.split(separator:"-").first, let translated = localizedNames?[String(base)] { return translated }
+        }
+        return name
+    }
+}
+
+struct WidgetRemoteCatalog: Codable, Equatable {
+    let schemaVersion: Int
+    let revision: Int
+    let photos: [WidgetRemotePhoto]
+    static let base = URL(string:"https://attunetion.nathanfennel.com/widget-backgrounds/v1/")!
+    static let manifestLimit = 96_000
+    static let imageLimit = 200_000
+    static let maxPhotos = 80
+    static func isRemoteID(_ id:String?) -> Bool {
+        guard let id, id.hasPrefix("remote-photo-"), id.count > 13, id.count <= 64 else { return false }
+        return id.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
+    }
+    static func isSHA(_ sha:String) -> Bool {
+        sha.utf8.count == 64 && sha.utf8.allSatisfy { (97...102).contains($0) || (48...57).contains($0) }
+    }
+    static func hash(_ bytes:Data) -> String {
+        SHA256.hash(data:bytes).map { String(format:"%02x",$0) }.joined()
+    }
+    static func decode(_ data:Data) -> Self? {
+        guard data.count <= manifestLimit, let catalog=try? JSONDecoder().decode(Self.self,from:data),
+              catalog.schemaVersion == 1, catalog.revision > 0, (1...maxPhotos).contains(catalog.photos.count),
+              Set(catalog.photos.map(\.id)).count == catalog.photos.count,
+              Set(catalog.photos.map(\.sha256)).count == catalog.photos.count else { return nil }
+        func clean(_ text:String,limit:Int) -> Bool {
+            !text.isEmpty && text.count <= limit && text.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) }
+        }
+        guard catalog.photos.allSatisfy({ photo in
+            isRemoteID(photo.id) && isSHA(photo.sha256) && (1...imageLimit).contains(photo.byteLength) &&
+            (512...1280).contains(photo.width) && (512...1280).contains(photo.height) &&
+            clean(photo.name,limit:80) && clean(photo.category,limit:40) &&
+            (photo.localizedNames?.count ?? 0) <= 24 && (photo.localizedNames ?? [:]).allSatisfy { clean($0.key,limit:24) && clean($0.value,limit:80) }
+        }) else { return nil }
+        return catalog
+    }
+    static func directory(_ override:URL? = nil) -> URL? {
+        (override ?? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:WidgetCachedArtwork.group))?
+            .appendingPathComponent("WidgetRemoteCatalogV1",isDirectory:true)
+    }
+    static func safeFile(_ name:String,container:URL? = nil) -> URL? {
+        guard let dir=directory(container), let parent=try? dir.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey]),
+              parent.isDirectory == true,parent.isSymbolicLink != true else { return nil }
+        let file=dir.appendingPathComponent(name)
+        guard let info=try? file.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey]),info.isRegularFile == true,info.isSymbolicLink != true else { return nil }
+        return file
+    }
+    static func read(_ name:String,limit:Int,container:URL?=nil) -> Data? {
+        guard let file=safeFile(name,container:container),let size=try? file.resourceValues(forKeys:[.fileSizeKey]).fileSize,size<=limit,
+              let data=try? Data(contentsOf:file), data.count<=limit else { return nil }
+        return data
+    }
+    static func cached(container:URL? = nil) -> Self? {
+        read("catalog.json",limit:manifestLimit,container:container).flatMap(decode)
+    }
+    static func verify(_ data:Data,photo:WidgetRemotePhoto) -> Bool {
+        guard data.count == photo.byteLength, hash(data) == photo.sha256,
+              let source=CGImageSourceCreateWithData(data as CFData,[kCGImageSourceShouldCache:false] as CFDictionary),
+              CGImageSourceGetType(source)==UTType.jpeg.identifier as CFString,
+              CGImageSourceGetCount(source)==1,
+              let props=CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString:Any],
+              props[kCGImagePropertyPixelWidth] as? Int == photo.width,
+              props[kCGImagePropertyPixelHeight] as? Int == photo.height,
+              (props[kCGImagePropertyOrientation] as? Int ?? 1)==1 else { return false }
+        return true
+    }
+    // Explicit sRGB raster darkening, rather than relying on a color-space-
+    // dependent SwiftUI blend. Every channel is <=112/255, giving white ink
+    // at least 4.95:1 against every pixel even after interpolation/cropping.
+    static func scrubbed(_ bytes:Data) -> CGImage? {
+        guard let source=CGImageSourceCreateWithData(bytes as CFData,nil),
+              CGImageSourceGetType(source)==UTType.jpeg.identifier as CFString,CGImageSourceGetCount(source)==1,
+              let props=CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString:Any],
+              let w=props[kCGImagePropertyPixelWidth] as? Int,let h=props[kCGImagePropertyPixelHeight] as? Int,
+              (512...1280).contains(w),(512...1280).contains(h),
+              let image=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:768,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary),
+              let space=CGColorSpace(name:CGColorSpace.sRGB),
+              let ctx=CGContext(data:nil,width:image.width,height:image.height,bitsPerComponent:8,bytesPerRow:image.width*4,space:space,
+                                bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+              let raw=ctx.data else { return nil }
+        ctx.draw(image,in:CGRect(x:0,y:0,width:image.width,height:image.height))
+        let px=raw.bindMemory(to:UInt8.self,capacity:image.width*image.height*4)
+        for i in stride(from:0,to:image.width*image.height*4,by:4) {
+            for j in 0..<3 { px[i+j]=UInt8(Int(px[i+j])*112/255) }
+        }
+        return ctx.makeImage()
+    }
+    static func image(for theme:ThemeData,container:URL?=nil) -> CGImage? {
+        guard isRemoteID(theme.styleID),let sha=theme.remotePhotoSHA256,isSHA(sha),
+              let bytes=read(sha+".jpg",limit:imageLimit,container:container),hash(bytes)==sha else { return nil }
+        return scrubbed(bytes)
+    }
+    static func cacheContains(_ photo:WidgetRemotePhoto,container:URL?=nil) -> Bool {
+        guard let data=read(photo.sha256+".jpg",limit:imageLimit,container:container) else { return false }
+        return verify(data,photo:photo)
+    }
+    static func write(_ data:Data,name:String,container:URL?=nil) throws {
+        guard let dir=directory(container),name=="catalog.json" || (name.hasSuffix(".jpg") && isSHA(String(name.dropLast(4)))) else { throw CocoaError(.fileWriteInvalidFileName) }
+        try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+        let info=try dir.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])
+        guard info.isDirectory==true,info.isSymbolicLink != true else { throw CocoaError(.fileWriteUnknown) }
+        let file=dir.appendingPathComponent(name)
+        if let info=try? file.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey]), info.isSymbolicLink==true { throw CocoaError(.fileWriteUnknown) }
+        if name != "catalog.json" && !FileManager.default.fileExists(atPath:file.path) {
+            let count=try FileManager.default.contentsOfDirectory(atPath:dir.path).filter{ $0.hasSuffix(".jpg") }.count
+            guard count<maxPhotos else { throw CocoaError(.fileWriteOutOfSpace) }
+        }
+        try data.write(to:file,options:.atomic)
     }
 }
