@@ -54,7 +54,7 @@ import Combine
         let now=Date()
         if !force {
             if let lastAttempt,now.timeIntervalSince(lastAttempt)<60 { return }
-            if let file=WidgetRemoteCatalog.safeFile("catalog.json",container:container),
+            if catalog != nil,let file=WidgetRemoteCatalog.safeFile("catalog.json",container:container),
                let modified=try? file.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate,
                now.timeIntervalSince(modified)>=0,now.timeIntervalSince(modified)<86400 { return }
         }

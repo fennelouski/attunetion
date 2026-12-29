@@ -48,6 +48,14 @@ final class FixtureProtocol:URLProtocol {
         let restored=WidgetRemotePhotoService(container:container,session:URLSession(configuration:config))
         precondition(restored.catalog==catalog && restored.available==Set([first.id]))
         precondition(WidgetRemoteCatalog.image(for:first.theme,container:container) != nil)
-        print("PASS actual gallery service refresh/download/cache reuse, invalid bytes rejected, offline restore and zero credentials")
+        // A newly corrupted catalog must not suppress a network refresh for 24h.
+        try WidgetRemoteCatalog.write(Data("invalid JSON".utf8),name:"catalog.json",container:container)
+        let corrupt=WidgetRemotePhotoService(container:container,session:URLSession(configuration:config))
+        precondition(corrupt.catalog==nil)
+        FixtureProtocol.offline=false
+        let before=FixtureProtocol.calls.count
+        await corrupt.refresh()
+        precondition(corrupt.catalog==catalog && FixtureProtocol.calls.count==before+1 && FixtureProtocol.calls.last=="catalog.json")
+        print("PASS actual gallery service refresh/download/cache reuse, invalid bytes rejected, offline restore, corrupt recent catalog recovery and zero credentials")
     }
 }
