@@ -70,7 +70,7 @@ struct EditIntentionView: View {
                             .foregroundColor(characterCount > 100 ? .red : themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                     }
                 } header: {
-                    ThemedSectionHeader(text: "Intention", themeManager: themeManager)
+                    ThemedSectionHeader(text: String(localized: "Intention"), themeManager: themeManager)
                 }
                 
                 Section {
@@ -94,7 +94,7 @@ struct EditIntentionView: View {
                         displayedComponents: selectedScope == .day ? [.date] : [.date]
                     )
                 } header: {
-                    ThemedSectionHeader(text: "Timing", themeManager: themeManager)
+                    ThemedSectionHeader(text: String(localized: "Timing"), themeManager: themeManager)
                 }
                 
                 Section {
@@ -167,7 +167,7 @@ struct EditIntentionView: View {
                             .padding(.vertical, 8)
                     }
                 } header: {
-                    ThemedSectionHeader(text: "Customization", themeManager: themeManager)
+                    ThemedSectionHeader(text: String(localized: "Customization"), themeManager: themeManager)
                 }
                 
                 // Preview section
@@ -182,7 +182,7 @@ struct EditIntentionView: View {
                             themeManager: themeManager
                         )
                     } header: {
-                        ThemedSectionHeader(text: "Preview", themeManager: themeManager)
+                        ThemedSectionHeader(text: String(localized: "Preview"), themeManager: themeManager)
                     }
                 }
                 

@@ -246,7 +246,7 @@ struct NewIntentionView: View {
                         .padding(.vertical, 8)
                     }
                 } header: {
-                    ThemedSectionHeader(text: "Customization", themeManager: themeManager)
+                    ThemedSectionHeader(text: String(localized: "Customization"), themeManager: themeManager)
                 }
                 
                 // Preview section
@@ -261,7 +261,7 @@ struct NewIntentionView: View {
                             themeManager: themeManager
                         )
                     } header: {
-                        ThemedSectionHeader(text: "Preview", themeManager: themeManager)
+                        ThemedSectionHeader(text: String(localized: "Preview"), themeManager: themeManager)
                     }
                 }
             }

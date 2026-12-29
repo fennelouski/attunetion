@@ -649,3 +649,21 @@
 
 "Your goals" = "Mga layunin mo";
 "Please try again." = "Pakisubukang muli.";
+
+/* Stillwater home, intention editing, and widget actions */
+"Customization" = "Pag-customize";
+"Current intention" = "Kasalukuyang intensyon";
+"Next intention" = "Susunod na intensyon";
+"Last intention" = "Naunang intensyon";
+"Enter Stillwater" = "Pumasok sa Stillwater";
+"Opens intention details" = "Binubuksan ang mga detalye ng intensyon";
+"Focus in Stillwater" = "Magpokus sa Stillwater";
+"A brief ripple appears on the lake" = "Sandaling lumilitaw ang munting alon sa lawa";
+"Send to widgets" = "Ipadala sa mga widget";
+"Widget update requested" = "Hiniling ang pag-update ng mga widget";
+"Updates Attunetion widgets on this device." = "Ina-update ang mga widget ng Attunetion sa device na ito.";
+"Couldn’t update widgets. Try again." = "Hindi na-update ang mga widget. Subukan muli.";
+
+/* Apple Watch UI */
+"watch.action.edit" = "Baguhin";
+"watch.editor.intention.placeholder" = "Ilagay ang iyong intensyon";

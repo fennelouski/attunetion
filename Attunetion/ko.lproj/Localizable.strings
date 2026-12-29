@@ -649,3 +649,21 @@
 
 "Your goals" = "나의 목표";
 "Please try again." = "다시 시도해 주세요.";
+
+/* Stillwater home, intention editing, and widget actions */
+"Customization" = "맞춤 설정";
+"Current intention" = "현재 의도";
+"Next intention" = "다음 의도";
+"Last intention" = "지난 의도";
+"Enter Stillwater" = "Stillwater 들어가기";
+"Opens intention details" = "의도의 세부 정보를 엽니다";
+"Focus in Stillwater" = "Stillwater에서 집중하기";
+"A brief ripple appears on the lake" = "호수에 작은 물결이 잠시 일렁입니다";
+"Send to widgets" = "위젯으로 보내기";
+"Widget update requested" = "위젯 업데이트 요청됨";
+"Updates Attunetion widgets on this device." = "이 기기의 Attunetion 위젯을 업데이트합니다.";
+"Couldn’t update widgets. Try again." = "위젯을 업데이트할 수 없습니다. 다시 시도해 주세요.";
+
+/* Apple Watch UI */
+"watch.action.edit" = "편집";
+"watch.editor.intention.placeholder" = "의도를 입력하세요";

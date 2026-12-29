@@ -54,7 +54,11 @@ struct SendIntentionToWidgetsButton: View {
                         result = .queued
                     }
                 } label: {
-                    Label(result == .queued ? "Widget update requested" : "Send to widgets", systemImage: result == .queued ? "checkmark" : "square.grid.2x2")
+                    if result == .queued {
+                        Label("Widget update requested", systemImage: "checkmark")
+                    } else {
+                        Label("Send to widgets", systemImage: "square.grid.2x2")
+                    }
                 }
                 .disabled(sending)
                 .accessibilityHint("Updates Attunetion widgets on this device.")

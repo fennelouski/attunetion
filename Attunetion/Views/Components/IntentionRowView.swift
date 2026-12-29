@@ -72,6 +72,8 @@ struct IntentionRowView: View {
             ZStack {
                 Text(intention.scope.displayName)
                     .font(.system(size: 11, weight: .semibold, design: .default))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .foregroundColor(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)

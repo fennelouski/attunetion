@@ -79,7 +79,7 @@ struct WatchOSEditIntentionView: View {
                         // Text input with watchOS keyboard
                         VStack(alignment: .leading, spacing: WatchOSSpacing.small) {
                             TextField(
-                                "Enter your intention",
+                                String(localized: "watch.editor.intention.placeholder", defaultValue: "Enter your intention"),
                                 text: $intentionText,
                                 axis: .vertical
                             )

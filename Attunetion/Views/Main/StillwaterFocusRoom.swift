@@ -37,7 +37,11 @@ struct IntentionStillwaterRoom: View {
                         HapticFeedback.light()
                         #endif
                     } label: {
-                        Label("Ripple the water", systemImage: "drop.circle")
+                        Label {
+                            Text("Ripple the water", tableName: "Stillwater")
+                        } icon: {
+                            Image(systemName: "drop.circle")
+                        }
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 14)
                             .frame(minHeight: 44)

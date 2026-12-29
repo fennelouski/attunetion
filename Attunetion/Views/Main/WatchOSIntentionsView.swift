@@ -246,7 +246,7 @@ struct IntentionCardView: View {
                         HStack {
                             Image(systemName: "pencil")
                                 .font(.system(size: 14, weight: .semibold))
-                            Text("Edit")
+                            Text(String(localized: "watch.action.edit", defaultValue: "Edit"))
                                 .font(WatchOSFonts.body)
                         }
                         .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())

@@ -649,3 +649,21 @@
 
 "Your goals" = "Tus objetivos";
 "Please try again." = "Inténtalo de nuevo.";
+
+/* Stillwater home, intention editing, and widget actions */
+"Customization" = "Personalización";
+"Current intention" = "Intención actual";
+"Next intention" = "Próxima intención";
+"Last intention" = "Última intención";
+"Enter Stillwater" = "Entrar en Stillwater";
+"Opens intention details" = "Abre los detalles de la intención";
+"Focus in Stillwater" = "Centrarse en Stillwater";
+"A brief ripple appears on the lake" = "Aparece una pequeña onda en el lago";
+"Send to widgets" = "Enviar a los widgets";
+"Widget update requested" = "Actualización de widgets solicitada";
+"Updates Attunetion widgets on this device." = "Actualiza los widgets de Attunetion en este dispositivo.";
+"Couldn’t update widgets. Try again." = "No se han podido actualizar los widgets. Inténtalo de nuevo.";
+
+/* Apple Watch UI */
+"watch.action.edit" = "Editar";
+"watch.editor.intention.placeholder" = "Escribe tu intención";
