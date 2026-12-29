@@ -112,6 +112,17 @@ struct WidgetAppearanceView: View {
                 }
                 if let catalog=remotePhotos.catalog {
                     Section {
+                        #if os(watchOS)
+                        VStack(spacing:8) {
+                            TextField(String(localized:"Search"),text:$remoteSearch).accessibilityIdentifier("widget-remote-photo-search")
+                            Picker(String(localized:"All"),selection:$remoteCategory) {
+                                Text(String(localized:"All")).tag(nil as String?)
+                                ForEach(catalog.categories,id:\.self) { category in
+                                    Text(verbatim:catalog.displayCategory(category)).tag(Optional(category))
+                                }
+                            }.accessibilityIdentifier("widget-remote-photo-category")
+                        }.listRowBackground(Color.clear)
+                        #else
                         HStack(spacing:12) {
                             Image(systemName:"magnifyingglass").accessibilityHidden(true)
                             TextField(String(localized:"Search"),text:$remoteSearch)
@@ -126,6 +137,7 @@ struct WidgetAppearanceView: View {
                                     .lineLimit(1)
                             }.accessibilityIdentifier("widget-remote-photo-category")
                         }.listRowBackground(Color.clear)
+                        #endif
                         ForEach(catalog.filteredPhotos(query:remoteSearch,category:remoteCategory)) { photo in
                             remotePhotoRow(photo)
                         }
