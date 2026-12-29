@@ -60,24 +60,28 @@ extension WidgetDataService {
         )
         saveUserState(userState)
 
-        func snapshotTheme(for intention: Intention) -> ThemeData? {
-            switch widgetThemePreference {
-            case "ocean": return WidgetTheme.ocean
-            case "sunset": return WidgetTheme.sunset
-            case "forest": return WidgetTheme.forest
-            case "minimal": return WidgetTheme.minimal
-            case "midnight": return WidgetTheme.midnight
-            case "use_intention":
-                if let id = intention.themeId, let theme = themeRepository.getTheme(byId: id) {
-                    return ThemeData(backgroundColor: theme.backgroundColor, textColor: theme.textColor,
-                                     accentColor: theme.accentColor, fontName: theme.fontName)
-                }
-            default: break
-            }
-            guard let theme = appTheme else { return nil }
+        // A single resolution path for the current/future record and legacy
+        // currentThemeData projection. User selection wins consistently.
+        func appFallback() -> ThemeData {
+            let theme = appTheme ?? AppTheme.defaultTheme
             return ThemeData(backgroundColor: theme.lightBackground.hex ?? "#FAF9F6",
                              textColor: theme.lightPrimaryText.hex ?? "#1A1A1A",
-                             accentColor: theme.lightAccent.hex, fontName: nil)
+                             accentColor: theme.lightAccent.hex, fontName: nil, styleID: "custom")
+        }
+        let fallbackTheme = WidgetTheme.preset(for: widgetThemePreference) ?? appFallback()
+        saveWidgetFallbackTheme(fallbackTheme)
+        var cachedThemes: [UUID: ThemeData] = [:]
+        func snapshotTheme(for intention: Intention?) -> ThemeData {
+            guard widgetThemePreference == "use_intention", let id = intention?.themeId,
+                  let theme = themeRepository.getTheme(byId: id) else { return fallbackTheme }
+            if let cached = cachedThemes[id] { return cached }
+            var data = ThemeData(backgroundColor: theme.backgroundColor, textColor: theme.textColor,
+                                 accentColor: theme.accentColor, fontName: theme.fontName, styleID: "custom",
+                                 backgroundImageURL: theme.backgroundImageURL, attributionText: theme.attributionText,
+                                 attributionURL: theme.attributionURL)
+            if theme.attributionText?.isEmpty == false { data.cachedImageKey = WidgetCachedArtwork.saveExisting(data) }
+            cachedThemes[id] = data
+            return data
         }
         // Retain current and scheduled future focuses, not merely the one chosen today.
         let now = Date()
@@ -92,10 +96,17 @@ extension WidgetDataService {
             let theme = snapshotTheme(for: item)
             return IntentionWidgetRecord(id: item.id, text: item.text, scope: item.scope.rawValue,
                 scopeDate: item.date, quote: item.quote, aiGenerated: item.aiGenerated,
-                backgroundColor: theme?.backgroundColor, textColor: theme?.textColor,
-                accentColor: theme?.accentColor, fontName: theme?.fontName, createdAt: item.createdAt)
+                backgroundColor: theme.backgroundColor, textColor: theme.textColor,
+                accentColor: theme.accentColor, fontName: item.customFont ?? theme.fontName, createdAt: item.createdAt,
+                widgetStyleID: theme.styleID, backgroundImageURL: theme.backgroundImageURL,
+                attributionText: theme.attributionText, attributionURL: theme.attributionURL, cachedImageKey: theme.cachedImageKey)
         })
         
+        // Preserve the explicit chosen widget intention across appearance edits.
+        // Refresh its presentation metadata without returning to automatic focus.
+        if let sent = sentIntention, let chosen = allIntentions.first(where: { $0.id == sent.id }) {
+            _ = saveSentIntention(sentWidgetRecord(for: chosen, modelContext: modelContext))
+        }
         // Get current intention - use provided one if it's actually current, otherwise query
         let intention: Intention? = {
             if let provided = currentIntention {
@@ -115,90 +126,9 @@ extension WidgetDataService {
                 aiGenerated: intention.aiGenerated
             )
             
-            // Get theme: prefer intention's theme when set (consistent with list/detail), then preference or app theme
-            var themeData: ThemeData? = nil
-            
-            // 1. Use intention's theme when the intention has one
-            if let themeId = intention.themeId,
-               let theme = themeRepository.getTheme(byId: themeId) {
-                themeData = ThemeData(
-                    backgroundColor: theme.backgroundColor,
-                    textColor: theme.textColor,
-                    accentColor: theme.accentColor,
-                    fontName: theme.fontName
-                )
-            }
-
-            // 2. No intention theme - use widget preference or app theme
-            if themeData == nil {
-                if let preference = widgetThemePreference {
-                    switch preference {
-                    case "ocean":
-                        themeData = WidgetTheme.ocean
-                    case "sunset":
-                        themeData = WidgetTheme.sunset
-                    case "forest":
-                        themeData = WidgetTheme.forest
-                    case "minimal":
-                        themeData = WidgetTheme.minimal
-                    case "midnight":
-                        themeData = WidgetTheme.midnight
-                    case "use_intention":
-                        break // already tried intention theme above
-                    default:
-                        break
-                    }
-                }
-                if themeData == nil, let appTheme = appTheme {
-                    themeData = ThemeData(
-                        backgroundColor: appTheme.lightBackground.hex ?? "#FAF9F6",
-                        textColor: appTheme.lightPrimaryText.hex ?? "#1A1A1A",
-                        accentColor: appTheme.lightAccent.hex,
-                        fontName: nil
-                    )
-                }
-            }
-            
-            print("WidgetDataService: Calling updateWidgetData with intention and theme")
-            updateWidgetData(intentionData: intentionData, themeData: themeData)
-            print("WidgetDataService: ✅ Completed widget data update")
+            updateWidgetData(intentionData: intentionData, themeData: snapshotTheme(for: intention))
         } else {
-            print("WidgetDataService: ❌ No current intention found - checking all intentions...")
-            let allIntentions = repository.getAll()
-            print("WidgetDataService: Total intentions in database: \(allIntentions.count)")
-            // No current intention - use widget theme preference
-            var themeData: ThemeData? = nil
-            if let preference = widgetThemePreference {
-                switch preference {
-                case "ocean":
-                    themeData = WidgetTheme.ocean
-                case "sunset":
-                    themeData = WidgetTheme.sunset
-                case "forest":
-                    themeData = WidgetTheme.forest
-                case "minimal":
-                    themeData = WidgetTheme.minimal
-                case "midnight":
-                    themeData = WidgetTheme.midnight
-                case "use_intention":
-                    // No intention, so no theme to use
-                    break
-                default:
-                    break
-                }
-            } else {
-                // No widget theme preference set - use app theme
-                if let appTheme = appTheme {
-                    themeData = ThemeData(
-                        backgroundColor: appTheme.lightBackground.hex ?? "#FAF9F6",
-                        textColor: appTheme.lightPrimaryText.hex ?? "#1A1A1A",
-                        accentColor: appTheme.lightAccent.hex,
-                        fontName: nil
-                    )
-                }
-            }
-            
-            updateWidgetData(intentionData: nil, themeData: themeData)
+            updateWidgetData(intentionData: nil, themeData: fallbackTheme)
         }
     }
 }
@@ -206,16 +136,24 @@ extension WidgetDataService {
 extension WidgetDataService {
     @MainActor
     func sentWidgetRecord(for intention: Intention, modelContext: ModelContext) -> IntentionWidgetRecord {
-        var theme = getWidgetThemePreference()
-        if theme == nil, let id = intention.themeId,
+        let preferences = UserPreferencesRepository(modelContext: modelContext).getPreferences()
+        let appTheme = preferences?.appThemeId.flatMap { UUID(uuidString: $0) }.flatMap { id in AppTheme.presetThemes.first { $0.id == id } } ?? AppTheme.defaultTheme
+        var theme = WidgetTheme.preset(for: preferences?.widgetThemeId) ?? ThemeData(
+            backgroundColor: appTheme.lightBackground.hex ?? "#FAF9F6", textColor: appTheme.lightPrimaryText.hex ?? "#1A1A1A",
+            accentColor: appTheme.lightAccent.hex, fontName: nil, styleID: "custom")
+        if preferences?.widgetThemeId == "use_intention", let id = intention.themeId,
            let chosen = ThemeRepository(modelContext: modelContext).getTheme(byId: id) {
             theme = ThemeData(backgroundColor: chosen.backgroundColor, textColor: chosen.textColor,
-                              accentColor: chosen.accentColor, fontName: chosen.fontName)
+                              accentColor: chosen.accentColor, fontName: chosen.fontName, styleID: "custom",
+                              backgroundImageURL: chosen.backgroundImageURL, attributionText: chosen.attributionText,
+                              attributionURL: chosen.attributionURL)
+            if chosen.attributionText?.isEmpty == false { theme.cachedImageKey = WidgetCachedArtwork.saveExisting(theme) }
         }
         return IntentionWidgetRecord(id: intention.id, text: intention.text, scope: intention.scope.rawValue,
             scopeDate: intention.date, quote: intention.quote, aiGenerated: intention.aiGenerated,
-            backgroundColor: theme?.backgroundColor, textColor: theme?.textColor,
-            accentColor: theme?.accentColor, fontName: intention.customFont ?? theme?.fontName,
-            createdAt: intention.createdAt)
+            backgroundColor: theme.backgroundColor, textColor: theme.textColor,
+            accentColor: theme.accentColor, fontName: intention.customFont ?? theme.fontName,
+            createdAt: intention.createdAt, widgetStyleID: theme.styleID, backgroundImageURL: theme.backgroundImageURL,
+            attributionText: theme.attributionText, attributionURL: theme.attributionURL, cachedImageKey: theme.cachedImageKey)
     }
 }

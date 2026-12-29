@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F06100012F00000000000003 /* WidgetEditorialDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06100012F00000000000004 /* WidgetEditorialDesign.swift */; };
 		F06100012F00000000000001 /* IntentionPeriod.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06100012F00000000000002 /* IntentionPeriod.swift */; };
 		80A64A532EDF5F0700C98A14 /* IntentionWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 80A64A422EDF5F0700C98A14 /* IntentionWidget.appex */; platformFilters = (ios, xros, ); settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A77000000000000000000009 /* AttunetionWatch.app */ = {isa = PBXBuildFile; fileRef = A77000000000000000000008; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -69,6 +70,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		F06100012F00000000000004 /* WidgetEditorialDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attunetion/Utilities/WidgetEditorialDesign.swift; sourceTree = SOURCE_ROOT; };
 		F06100012F00000000000002 /* IntentionPeriod.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attunetion/Services/IntentionPeriod.swift; sourceTree = SOURCE_ROOT; };
 		80A64A132EDF5F0600C98A14 /* Attunetion.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Attunetion.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		80A64A242EDF5F0700C98A14 /* AttunetionTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AttunetionTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -441,6 +443,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F06100012F00000000000001 /* IntentionPeriod.swift in Sources */,
+				F06100012F00000000000003 /* WidgetEditorialDesign.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

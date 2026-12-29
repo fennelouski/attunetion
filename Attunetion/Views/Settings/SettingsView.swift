@@ -876,7 +876,7 @@ enum LocalUserDataDeletion {
             standard.removeObject(forKey: key)
         }
         for key in ["currentIntentionData", "currentThemeData", "defaultIntentionFrequency",
-                    "widgetUserState", "widgetThemePreference", "widgetIntentionRecordsV1"] {
+                    "widgetUserState", "widgetThemePreference", "widgetIntentionRecordsV1", "widgetFallbackThemeV2", IntentionWidgetRecord.sentKey] {
             widgets?.removeObject(forKey: key)
         }
     }

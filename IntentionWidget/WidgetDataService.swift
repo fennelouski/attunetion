@@ -49,7 +49,7 @@ class WidgetDataService {
 
     func nextBoundary(after date: Date) -> Date {
         if let records = widgetRecords() { return IntentionWidgetRecord.nextBoundary(in: records, after: date) }
-        return WidgetRefreshSchedule.nextRefreshDate(scope: getCurrentIntentionData()?.scope, after: date)
+        return WidgetRefreshSchedule.nextRefreshDate(scope: getCurrentIntentionData(at: date)?.scope, after: date)
     }
     
     /// Get default intention frequency from App Group (for widget)
@@ -61,9 +61,9 @@ class WidgetDataService {
     }
     
     /// Get current intention data from App Group (for widget)
-    func getCurrentIntentionData() -> IntentionData? {
+    func getCurrentIntentionData(at date: Date = Date()) -> IntentionData? {
         if let records = widgetRecords() {
-            guard let record = IntentionWidgetRecord.current(from: records, at: Date()) else { return nil }
+            guard let record = IntentionWidgetRecord.current(from: records, at: date) else { return nil }
             return IntentionData(id: record.id, text: record.text, scope: record.scope,
                                  scopeDate: record.scopeDate, quote: record.quote, aiGenerated: record.aiGenerated)
         }
@@ -82,24 +82,29 @@ class WidgetDataService {
             return nil
         }
         
-        guard let scope = IntentionScope(rawValue: intentionData.scope), scope.isCurrent(intentionData.scopeDate) else { return nil }
+        guard let scope = IntentionScope(rawValue: intentionData.scope), scope.isCurrent(intentionData.scopeDate, at: date) else { return nil }
         return intentionData
     }
     
     /// Get current theme data from App Group (for widget)
-    func getCurrentThemeData() -> ThemeData? {
-        if let records = widgetRecords(), let record = IntentionWidgetRecord.current(from: records, at: Date()),
-           let background = record.backgroundColor, let text = record.textColor {
-            return ThemeData(backgroundColor: background, textColor: text, accentColor: record.accentColor, fontName: record.fontName)
+    func getCurrentThemeData(at date: Date = Date()) -> ThemeData? {
+        guard let userDefaults = UserDefaults(suiteName: appGroupIdentifier) else { return nil }
+        if let records = widgetRecords() {
+            if let record = IntentionWidgetRecord.current(from: records, at: date),
+               let background = record.backgroundColor, let text = record.textColor {
+                return ThemeData(backgroundColor: background, textColor: text, accentColor: record.accentColor,
+                                 fontName: record.fontName, styleID: record.widgetStyleID, backgroundImageURL: record.backgroundImageURL,
+                                 attributionText: record.attributionText, attributionURL: record.attributionURL, cachedImageKey: record.cachedImageKey)
+            }
+            if let fallback = userDefaults.data(forKey: "widgetFallbackThemeV2"), let theme = try? JSONDecoder().decode(ThemeData.self, from: fallback) { return theme }
+            // Old snapshots with no chosen current record must not leak the
+            // expired intention's specific theme into a future empty entry.
+            if date > Date().addingTimeInterval(60) { return nil }
         }
-        guard let userDefaults = UserDefaults(suiteName: appGroupIdentifier),
-              let data = userDefaults.data(forKey: themeDataKey),
-              let themeData = try? JSONDecoder().decode(ThemeData.self, from: data) else {
-            return nil
-        }
-        return themeData
+        guard let data = userDefaults.data(forKey: themeDataKey) else { return nil }
+        return try? JSONDecoder().decode(ThemeData.self, from: data)
     }
-    
+
     /// Get user state for widget empty state logic
     func getUserState() -> WidgetUserState? {
         guard let userDefaults = UserDefaults(suiteName: appGroupIdentifier),

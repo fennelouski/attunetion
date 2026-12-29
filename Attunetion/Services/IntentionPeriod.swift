@@ -64,6 +64,11 @@ struct IntentionWidgetRecord: Codable {
     let fontName: String?
 
     var createdAt: Date? = nil
+    var widgetStyleID: String? = nil
+    var backgroundImageURL: String? = nil
+    var attributionText: String? = nil
+    var attributionURL: String? = nil
+    var cachedImageKey: String? = nil
 
     static func current(from records: [Self], at date: Date, calendar: Calendar = .current) -> Self? {
         for scope in IntentionScope.allCases {

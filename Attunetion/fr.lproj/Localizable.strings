@@ -667,3 +667,13 @@
 /* Apple Watch UI */
 "watch.action.edit" = "Modifier";
 "watch.editor.intention.placeholder" = "Saisissez votre intention";
+"Ocean" = "Océan";
+"Sunset" = "Coucher de soleil";
+"Forest" = "Forêt";
+"Minimal" = "Minimaliste";
+"Midnight" = "Minuit";
+"Linen" = "Lin";
+"Clay" = "Argile";
+"Dawn" = "Aube";
+"Intention period progress" = "Progression de la période d’intention";
+"Be present with family and focus on meaningful connections" = "Accorder toute mon attention à ma famille et cultiver les liens qui comptent";

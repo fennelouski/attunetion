@@ -21,39 +21,52 @@ struct WidgetAppearanceView: View {
         preferencesQuery.first
     }
     
+    private struct ThemeChoice: Identifiable {
+        let selectionID: String?
+        let name: String
+        let theme: ThemeData?
+        var id: String { selectionID ?? "use_app" }
+    }
     // Widget theme options
-    private var widgetThemes: [(id: String?, name: String, theme: ThemeData?)] {
-        var themes: [(id: String?, name: String, theme: ThemeData?)] = []
+    private var widgetThemes: [ThemeChoice] {
+        var themes: [ThemeChoice] = []
         
         // First option: Use App Theme (nil = default)
         if let appTheme = themeManager.currentTheme.lightBackground.hex,
            let textColor = themeManager.currentTheme.lightPrimaryText.hex {
-            themes.append((
-                id: nil,
+            themes.append(ThemeChoice(
+                selectionID: nil,
                 name: String(localized: "Use App Theme"),
                 theme: ThemeData(
                     backgroundColor: appTheme,
                     textColor: textColor,
                     accentColor: themeManager.currentTheme.lightAccent.hex,
-                    fontName: nil
+                    fontName: nil, styleID: "custom"
                 )
             ))
         }
         
-        // Second option: Use Intention Theme
-        themes.append((
-            id: "use_intention",
-            name: String(localized: "Use Intention Theme"),
-            theme: nil // Will use intention's theme dynamically
-        ))
-        
-        // Preset widget themes
-        themes.append(("ocean", "Ocean", WidgetTheme.ocean))
-        themes.append(("sunset", "Sunset", WidgetTheme.sunset))
-        themes.append(("forest", "Forest", WidgetTheme.forest))
-        themes.append(("minimal", "Minimal", WidgetTheme.minimal))
-        themes.append(("midnight", "Midnight", WidgetTheme.midnight))
-        
+        // Current intention theme, when present, uses the same preview renderer.
+        let current = IntentionRepository(modelContext: modelContext).getCurrentDisplayIntention()
+        let selected = current?.themeId.flatMap { ThemeRepository(modelContext: modelContext).getTheme(byId: $0) }
+        let intentionTheme = selected.map { theme -> ThemeData in
+            var data = ThemeData(backgroundColor: theme.backgroundColor, textColor: theme.textColor,
+                                 accentColor: theme.accentColor, fontName: theme.fontName, styleID: "custom",
+                                 backgroundImageURL: theme.backgroundImageURL, attributionText: theme.attributionText,
+                                 attributionURL: theme.attributionURL)
+            if let url = theme.backgroundImageURL.flatMap({ URL(string: $0) }) { data.cachedImageKey = WidgetCachedArtwork.identity(for: url) }
+            return data
+        }
+        themes.append(ThemeChoice(selectionID: "use_intention", name: String(localized: "Use Intention Theme"), theme: intentionTheme ?? themes.first?.theme))
+        themes.append(ThemeChoice(selectionID: "ocean", name: String(localized: "Ocean"), theme: WidgetTheme.ocean))
+        themes.append(ThemeChoice(selectionID: "sunset", name: String(localized: "Sunset"), theme: WidgetTheme.sunset))
+        themes.append(ThemeChoice(selectionID: "forest", name: String(localized: "Forest"), theme: WidgetTheme.forest))
+        themes.append(ThemeChoice(selectionID: "minimal", name: String(localized: "Minimal"), theme: WidgetTheme.minimal))
+        themes.append(ThemeChoice(selectionID: "midnight", name: String(localized: "Midnight"), theme: WidgetTheme.midnight))
+        themes.append(ThemeChoice(selectionID: "linen", name: String(localized: "Linen"), theme: WidgetTheme.linen))
+        themes.append(ThemeChoice(selectionID: "clay", name: String(localized: "Clay"), theme: WidgetTheme.clay))
+        themes.append(ThemeChoice(selectionID: "dawn", name: String(localized: "Dawn"), theme: WidgetTheme.dawn))
+
         return themes
     }
     
@@ -63,13 +76,13 @@ struct WidgetAppearanceView: View {
             
             List {
                 Section {
-                    ForEach(Array(widgetThemes.enumerated()), id: \.offset) { index, themeOption in
+                    ForEach(widgetThemes) { themeOption in
                         Button(action: {
                             #if os(iOS)
                             HapticFeedback.light()
                             #endif
-                            selectedThemeId = themeOption.id
-                            saveWidgetTheme(themeOption.id)
+                            selectedThemeId = themeOption.selectionID
+                            saveWidgetTheme(themeOption.selectionID)
                             // Reload widgets
                             #if os(iOS)
                             WidgetCenter.shared.reloadAllTimelines()
@@ -94,7 +107,7 @@ struct WidgetAppearanceView: View {
                         .listRowBackground(Color.clear)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(themeOption.name)
-                        .accessibilityValue(selectedThemeId == themeOption.id ? "Selected" : "")
+                        .accessibilityValue(selectedThemeId == themeOption.selectionID ? String(localized: "Selected") : "")
                     }
                 } header: {
                     ThemedSectionHeader(text: "Widget Appearance", themeManager: themeManager)
@@ -122,7 +135,7 @@ struct WidgetAppearanceView: View {
     }
     
     @ViewBuilder
-    private func choicePreview(_ option: (id: String?, name: String, theme: ThemeData?)) -> some View {
+    private func choicePreview(_ option: ThemeChoice) -> some View {
         Group {
             if let theme = option.theme {
                 WidgetPreviewCard(theme: theme, name: option.name)
@@ -136,17 +149,17 @@ struct WidgetAppearanceView: View {
         .accessibilityHidden(true)
     }
 
-    private func choiceLabel(_ option: (id: String?, name: String, theme: ThemeData?)) -> some View {
+    private func choiceLabel(_ option: ThemeChoice) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(option.name)
                     .font(.body.weight(.medium))
                     .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                if option.id == nil {
+                if option.selectionID == nil {
                     Text(String(localized: "Widget matches your app theme"))
                         .font(.footnote)
                         .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                } else if option.id == "use_intention" {
+                } else if option.selectionID == "use_intention" {
                     Text(String(localized: "Widget matches your intention's theme"))
                         .font(.footnote)
                         .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
@@ -154,7 +167,7 @@ struct WidgetAppearanceView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            if selectedThemeId == option.id {
+            if selectedThemeId == option.selectionID {
                 Image(systemName: "checkmark")
                     .font(.body.weight(.semibold))
                     .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
@@ -178,7 +191,7 @@ struct WidgetAppearanceView: View {
             WidgetDataService.shared.updateWidgetThemePreference(nil)
         } else {
             // Use selected preset theme
-            if let themeOption = widgetThemes.first(where: { $0.id == themeId }) {
+            if let themeOption = widgetThemes.first(where: { $0.selectionID == themeId }) {
                 WidgetDataService.shared.updateWidgetThemePreference(themeOption.theme)
             }
         }
@@ -193,28 +206,15 @@ struct WidgetAppearanceView: View {
 struct WidgetPreviewCard: View {
     let theme: ThemeData
     let name: String
-    
     var body: some View {
-        ZStack {
-            // Background gradient
-            WidgetTheme.gradient(for: theme)
-            WidgetTheme.overlayGradient()
-            
-            // Sample content
-            VStack(spacing: 4) {
-                Image(systemName: "target")
-                    .font(.system(size: 20, weight: .light))
-                    .foregroundColor(WidgetTheme.color(from: theme.textColor).opacity(0.7))
-                
-                Text("Sample")
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundColor(WidgetTheme.color(from: theme.textColor))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(8)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        let now = Date()
+        WidgetEditorialCard(text:String(localized:"Be present with family and focus on meaningful connections"),
+                            scopeTitle:String(localized:"Today"),scopeIcon:"sun.max",dateLabel:now.formatted(.dateTime.month(.abbreviated).day()),
+                            quote:nil,interval:Calendar.current.dateInterval(of:.day,for:now),date:now,theme:theme,
+                            size:.small,usesSystemInk:false,previewStaticProgress:true)
+            .padding(12)
+            .background { WidgetEditorialArtwork(theme:theme,phase:WidgetDayPhase(date:now),allowsCachedPhoto:false) }
+            .clipShape(RoundedRectangle(cornerRadius:20,style:.continuous))
     }
 }
 

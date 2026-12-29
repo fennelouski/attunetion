@@ -54,24 +54,6 @@ struct IntentionData: Codable {
     }
 }
 
-/// Simplified theme data for widget display
-struct ThemeData: Codable {
-    let backgroundColor: String // Hex color
-    let textColor: String // Hex color
-    let accentColor: String? // Hex color
-    let fontName: String?
-    
-    /// Mock theme for development
-    static func mock() -> ThemeData {
-        ThemeData(
-            backgroundColor: "#1E3A8A",
-            textColor: "#FFFFFF",
-            accentColor: "#60A5FA",
-            fontName: nil
-        )
-    }
-}
-
 /// User state data for widget empty state logic
 struct WidgetUserState: Codable {
     let hasSetIntentionsBefore: Bool
@@ -147,6 +129,12 @@ class WidgetDataService {
         #endif
     }
     
+    func saveWidgetFallbackTheme(_ theme: ThemeData) {
+        guard let defaults = UserDefaults(suiteName: appGroupIdentifier),
+              let data = try? JSONEncoder().encode(theme) else { return }
+        defaults.set(data, forKey: "widgetFallbackThemeV2")
+    }
+
     /// Update widget data with intention and theme data (called from main app)
     func updateWidgetData(intentionData: IntentionData?, themeData: ThemeData?) {
         

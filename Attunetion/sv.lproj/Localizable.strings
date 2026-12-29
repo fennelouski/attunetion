@@ -669,3 +669,13 @@
 /* Apple Watch UI */
 "watch.action.edit" = "Redigera";
 "watch.editor.intention.placeholder" = "Skriv din intention";
+"Ocean" = "Hav";
+"Sunset" = "Solnedgång";
+"Forest" = "Skog";
+"Minimal" = "Minimalistisk";
+"Midnight" = "Midnatt";
+"Linen" = "Linne";
+"Clay" = "Lera";
+"Dawn" = "Gryning";
+"Intention period progress" = "Förlopp för intentionsperioden";
+"Be present with family and focus on meaningful connections" = "Vara närvarande med min familj och vårda de relationer som betyder mest";

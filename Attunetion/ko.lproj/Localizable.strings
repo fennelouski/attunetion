@@ -667,3 +667,13 @@
 /* Apple Watch UI */
 "watch.action.edit" = "편집";
 "watch.editor.intention.placeholder" = "의도를 입력하세요";
+"Ocean" = "바다";
+"Sunset" = "노을";
+"Forest" = "숲";
+"Minimal" = "미니멀";
+"Midnight" = "한밤중";
+"Linen" = "리넨";
+"Clay" = "점토";
+"Dawn" = "새벽";
+"Intention period progress" = "의도 기간 진행률";
+"Be present with family and focus on meaningful connections" = "가족과 함께하는 순간에 집중하고 소중한 인연을 가꾸기";

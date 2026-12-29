@@ -1,0 +1,428 @@
+import Foundation
+import SwiftUI
+import CoreText
+import ImageIO
+import CryptoKit
+import UniformTypeIdentifiers
+
+// One Codable representation for the app, its previews and the widget extension.
+// Optional fields keep pre-editorial App Group payloads decodable.
+struct ThemeData: Codable, Equatable {
+    let backgroundColor: String
+    let textColor: String
+    let accentColor: String?
+    let fontName: String?
+    var styleID: String? = nil
+    var backgroundImageURL: String? = nil
+    var attributionText: String? = nil
+    var attributionURL: String? = nil
+    var cachedImageKey: String? = nil
+
+    static func mock() -> Self { WidgetTheme.forest }
+}
+
+struct WidgetRGB: Equatable {
+    var red: Double
+    var green: Double
+    var blue: Double
+
+    init(_ red: Double, _ green: Double, _ blue: Double) { self.red = red; self.green = green; self.blue = blue }
+    init?(hex: String) {
+        var raw = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if raw.hasPrefix("#") { raw.removeFirst() }
+        guard raw.count == 3 || raw.count == 6 || raw.count == 8,
+              let value = UInt64(raw, radix: 16) else { return nil }
+        if raw.count == 3 { self.init(Double((value >> 8) & 15)/15, Double((value >> 4) & 15)/15, Double(value & 15)/15) }
+        else if raw.count == 8 {
+            // Legacy ARGB; a widget's backing paper is deliberately opaque.
+            self.init(Double((value >> 16) & 255)/255, Double((value >> 8) & 255)/255, Double(value & 255)/255)
+        } else { self.init(Double((value >> 16) & 255)/255, Double((value >> 8) & 255)/255, Double(value & 255)/255) }
+    }
+    var color: Color { Color(.sRGB, red: red, green: green, blue: blue, opacity: 1) }
+    var luminance: Double {
+        func linear(_ x: Double) -> Double { x <= 0.04045 ? x/12.92 : pow((x+0.055)/1.055, 2.4) }
+        return 0.2126*linear(red) + 0.7152*linear(green) + 0.0722*linear(blue)
+    }
+    func ratio(to other: Self) -> Double { (max(luminance,other.luminance)+0.05)/(min(luminance,other.luminance)+0.05) }
+    func mixed(with other: Self, amount: Double) -> Self {
+        Self(red+(other.red-red)*amount, green+(other.green-green)*amount, blue+(other.blue-blue)*amount)
+    }
+    static let white = Self(1,1,1), black = Self(0,0,0)
+}
+
+struct WidgetTheme {
+    // The historic five IDs and their original colors remain exact. Artwork uses
+    // a tailored tonal field above those colors; old saved triples still migrate.
+    static let ocean = ThemeData(backgroundColor: "#1E3A8A", textColor: "#FFFFFF", accentColor: "#60A5FA", fontName: nil, styleID: "ocean")
+    static let sunset = ThemeData(backgroundColor: "#FCD34D", textColor: "#78350F", accentColor: "#FB923C", fontName: nil, styleID: "sunset")
+    static let forest = ThemeData(backgroundColor: "#166534", textColor: "#FFFFFF", accentColor: "#86EFAC", fontName: nil, styleID: "forest")
+    static let minimal = ThemeData(backgroundColor: "#FFFFFF", textColor: "#000000", accentColor: "#808080", fontName: nil, styleID: "minimal")
+    static let midnight = ThemeData(backgroundColor: "#0F172A", textColor: "#FFFFFF", accentColor: "#818CF8", fontName: nil, styleID: "midnight")
+    static let linen = ThemeData(backgroundColor: "#F4E6CB", textColor: "#42372B", accentColor: "#93784C", fontName: nil, styleID: "linen")
+    static let clay = ThemeData(backgroundColor: "#673A35", textColor: "#FFF2DD", accentColor: "#D99272", fontName: nil, styleID: "clay")
+    static let dawn = ThemeData(backgroundColor: "#EAD8D9", textColor: "#41354C", accentColor: "#9587B2", fontName: nil, styleID: "dawn")
+    static let presets = [ocean, sunset, forest, minimal, midnight, linen, clay, dawn]
+    static func preset(for id: String?) -> ThemeData? { guard let id else { return nil }; return presets.first { $0.styleID == id } }
+    static func style(for theme: ThemeData) -> String {
+        if let styleID = theme.styleID { return preset(for: styleID)?.styleID ?? "custom" }
+        // Pre-upgrade payloads did not encode preset identity. Match all three
+        // colors exactly, never infer from one similar color or from language.
+        guard theme.fontName == nil, theme.backgroundImageURL == nil else { return "custom" }
+        return presets.first { $0.backgroundColor.caseInsensitiveCompare(theme.backgroundColor) == .orderedSame &&
+            $0.textColor.caseInsensitiveCompare(theme.textColor) == .orderedSame && $0.accentColor?.uppercased() == theme.accentColor?.uppercased() }?.styleID ?? "custom"
+    }
+    static func color(from hex: String) -> Color { (WidgetRGB(hex: hex) ?? WidgetRGB(0.5,0.5,0.5)).color }
+}
+
+/// The reading field and artwork are designed together. Choose a safe foreground
+/// against all possible art extremes, not just against the unpainted base color.
+struct WidgetEditorialPalette {
+    let field: WidgetRGB
+    let ink: WidgetRGB
+    let accent: WidgetRGB
+    let style: String
+    static let artOpacity = 0.14
+    static let photoOpacity = 0.10
+    init(theme: ThemeData) {
+        let style = WidgetTheme.style(for: theme)
+        self.style = style
+        let custom = WidgetRGB(hex: theme.backgroundColor) ?? WidgetRGB.black
+        let artField: [String:String] = ["ocean":"#18364D", "sunset":"#F6DCA4", "forest":"#143D32", "minimal":"#F5F4F0", "midnight":"#101B36", "linen":"#F4E6CB", "clay":"#673A35", "dawn":"#EAD8D9"]
+        let original = artField[style].flatMap(WidgetRGB.init(hex:)) ?? custom
+        let requested = WidgetRGB(hex: theme.textColor) ?? .white
+        // Up to 14% illustration / 10% photo. The final field may move a little
+        // toward paper/ink only for an otherwise impossible custom contrast.
+        var chosenField = original
+        let alpha = max(Self.artOpacity, Self.photoOpacity)
+        func minimum(_ foreground: WidgetRGB, _ field: WidgetRGB) -> Double {
+            min(foreground.ratio(to: field.mixed(with: .white, amount: alpha)), foreground.ratio(to: field.mixed(with: .black, amount: alpha)))
+        }
+        var chosenInk = requested
+        if minimum(chosenInk, chosenField) < 4.5 {
+            chosenInk = minimum(.black, chosenField) >= minimum(.white, chosenField) ? .black : .white
+            if minimum(chosenInk, chosenField) < 4.5 {
+                let other = chosenInk == .black ? WidgetRGB.white : .black
+                for _ in 0..<20 where minimum(chosenInk, chosenField) < 4.5 { chosenField = chosenField.mixed(with: other, amount: 0.12) }
+            }
+        }
+        self.field = chosenField; self.ink = chosenInk
+        self.accent = WidgetRGB(hex: theme.accentColor ?? "") ?? chosenInk
+    }
+    var worstTextContrast: Double {
+        min(ink.ratio(to: field.mixed(with: .white, amount: Self.artOpacity)), ink.ratio(to: field.mixed(with: .black, amount: Self.artOpacity)))
+    }
+    func font(for theme: ThemeData, size: CGFloat) -> Font {
+        if let name = theme.fontName, !name.isEmpty {
+            if name == "SF Pro Text" || name == "SF Pro Display" { return .system(size: size, weight: .medium) }
+            if Self.installedFonts.contains(name) { return .custom(name, fixedSize: size) }
+        }
+        return .system(size: size, weight: .medium, design: style == "custom" ? .default : .serif)
+    }
+    private static let installedFonts: Set<String> = Set((CTFontManagerCopyAvailablePostScriptNames() as? [String]) ?? [])
+}
+
+enum WidgetDayPhase: Int, CaseIterable {
+    case night, dawn, day, dusk
+    init(date: Date, calendar: Calendar = .current) {
+        switch calendar.component(.hour, from: date) {
+        case 6..<10: self = .dawn
+        case 10..<18: self = .day
+        case 18..<22: self = .dusk
+        default: self = .night
+        }
+    }
+    /// A finite number of civil-clock changes; not a claim about local sunrise.
+    static func futureChanges(after date: Date, before limit: Date, calendar: Calendar = .current) -> [Date] {
+        let midnight = calendar.startOfDay(for: date)
+        var last = date
+        return [6,10,18,22].compactMap { hour in
+            guard let next = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: midnight), next.timeIntervalSince(last) >= 300,
+                  limit.timeIntervalSince(next) >= 300 else { return nil }
+            last = next; return next
+        }
+    }
+}
+
+/// A read-only, bounded, app-group copy of an already cached, original HTTPS
+/// image. The widget never performs network IO or follows a caller-supplied path.
+/// No arbitrary files; filenames are SHA-256 URL identities and only tiny JPEGs.
+enum WidgetCachedArtwork {
+    static let group = "group.com.nathanfennel.Attunetion"
+    static let byteLimit = 160_000
+    private static let sourceLimit = 8_000_000
+    static func identity(for url: URL) -> String? {
+        guard url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else { return nil }
+        return SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+    private static func file(for key: String, container: URL?) -> URL? {
+        guard key.count == 64, key.unicodeScalars.allSatisfy({ (48...57).contains($0.value) || (97...102).contains($0.value) }),
+              let container else { return nil }
+        return container.appendingPathComponent("WidgetEditorialArtworkV1", isDirectory: true).appendingPathComponent(key + ".jpg")
+    }
+    private static func container() -> URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) }
+    static func image(for theme: ThemeData, container override: URL? = nil) -> CGImage? {
+        guard let raw = theme.backgroundImageURL, let url = URL(string: raw), let key = theme.cachedImageKey,
+              key == identity(for: url), let file = file(for: key, container: override ?? container()),
+              let info = try? file.resourceValues(forKeys: [.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey]), info.isRegularFile == true,
+              info.isSymbolicLink != true, (info.fileSize ?? Int.max) <= byteLimit,
+              let parent = try? file.deletingLastPathComponent().resourceValues(forKeys: [.isSymbolicLinkKey,.isDirectoryKey]), parent.isSymbolicLink != true, parent.isDirectory == true,
+              let bytes = try? Data(contentsOf: file), bytes.count <= byteLimit,
+              let source = CGImageSourceCreateWithData(bytes as CFData, nil), CGImageSourceGetType(source) == UTType.jpeg.identifier as CFString else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways:true, kCGImageSourceThumbnailMaxPixelSize:640, kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)
+    }
+    /// Main app only; explicitly uses cachedResponse, never a URLSession task.
+    static func saveExisting(_ theme: ThemeData, cache: URLCache = .shared, container override: URL? = nil) -> String? {
+        guard let raw = theme.backgroundImageURL, let url = URL(string: raw), let key = identity(for: url), let file = file(for: key, container: override ?? container()) else { return nil }
+        var existingTheme = theme; existingTheme.cachedImageKey = key
+        if image(for: existingTheme, container: override) != nil { return key }
+        guard let cached = cache.cachedResponse(for: URLRequest(url: url)), cached.response.url == url,
+              let response = cached.response as? HTTPURLResponse, response.statusCode == 200,
+              response.mimeType?.hasPrefix("image/") == true, cached.data.count <= sourceLimit,
+              let original = CGImageSourceCreateWithData(cached.data as CFData, [kCGImageSourceShouldCache:false] as CFDictionary),
+              let image = CGImageSourceCreateThumbnailAtIndex(original, 0, [kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:640,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary) else { return nil }
+        let bytes = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(bytes, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality:0.68] as CFDictionary)
+        guard CGImageDestinationFinalize(dest), bytes.length <= byteLimit else { return nil }
+        do {
+            let directory = file.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let info = try directory.resourceValues(forKeys: [.isDirectoryKey,.isSymbolicLinkKey])
+            guard info.isDirectory == true, info.isSymbolicLink != true else { return nil }
+            // Bound widget's own cache without deleting any existing personal file or rotating keys.
+            let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            guard files.count < 64 else { return nil }
+            try (bytes as Data).write(to: file, options: [.atomic])
+            return key
+        } catch { return nil }
+    }
+}
+
+/// Eight authored, deterministic vector compositions. The path work stays at the
+/// edges and the opacity is capped globally; there is no text in any background.
+struct WidgetEditorialArtwork: View {
+    let theme: ThemeData
+    let phase: WidgetDayPhase
+    var allowsCachedPhoto = true
+    private var palette: WidgetEditorialPalette { .init(theme: theme) }
+    var body: some View {
+        ZStack {
+            palette.field.color
+            if allowsCachedPhoto, let picture = WidgetCachedArtwork.image(for: theme), theme.attributionText?.isEmpty != true, theme.attributionText != nil {
+                GeometryReader { proxy in
+                    Image(decorative: picture, scale: 1).resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height).clipped()
+                }
+                .opacity(WidgetEditorialPalette.photoOpacity)
+            } else {
+                Canvas { context, size in paint(context, size) }
+                    .opacity(WidgetEditorialPalette.artOpacity)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func paint(_ original: GraphicsContext, _ size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        var c = original
+        c.scaleBy(x: size.width, y: size.height)
+        let ink = palette.ink.color, accent = palette.accent.color
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x:x,y:y) }
+        func line(_ points: [CGPoint], color: Color, width: CGFloat = 0.003) {
+            guard let first = points.first else { return }
+            var path = Path(); path.move(to:first); for point in points.dropFirst() { path.addLine(to:point) }
+            c.stroke(path, with:.color(color), style: StrokeStyle(lineWidth:width, lineCap:.round, lineJoin:.round))
+        }
+        func ellipse(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color) {
+            let actualW = w * min(1,size.height/size.width)
+            let actualH = h * min(1,size.width/size.height)
+            c.fill(Path(ellipseIn:CGRect(x:x+(w-actualW)/2,y:y+(h-actualH)/2,width:actualW,height:actualH)),with:.color(color))
+        }
+        func wave(_ y: CGFloat, _ amplitude: CGFloat, _ shade: Color, fill: Bool = false) {
+            var path = Path(); path.move(to:p(-0.02,y))
+            path.addCurve(to:p(0.52,y),control1:p(0.19,y-amplitude),control2:p(0.32,y+amplitude))
+            path.addCurve(to:p(1.02,y-amplitude*0.4),control1:p(0.73,y-amplitude),control2:p(0.87,y+amplitude))
+            if fill { path.addLine(to:p(1.02,1.05)); path.addLine(to:p(-0.02,1.05)); path.closeSubpath(); c.fill(path,with:.color(shade)) }
+            else { c.stroke(path,with:.color(shade),style:StrokeStyle(lineWidth:0.004,lineCap:.round)) }
+        }
+        func mountain(_ y: CGFloat, _ lift: CGFloat, _ shade: Color) {
+            var path=Path();path.move(to:p(-0.04,1.04));path.addLine(to:p(-0.04,y+0.07))
+            path.addQuadCurve(to:p(0.25,y-lift),control:p(0.10,y-0.1));path.addQuadCurve(to:p(0.55,y+0.03),control:p(0.39,y-lift/2))
+            path.addQuadCurve(to:p(0.80,y-lift*0.8),control:p(0.67,y-0.04));path.addQuadCurve(to:p(1.04,y+0.04),control:p(0.94,y-lift/3))
+            path.addLine(to:p(1.04,1.04));path.closeSubpath();c.fill(path,with:.color(shade))
+        }
+        func branch(x: CGFloat, y: CGFloat, dx: CGFloat, dy: CGFloat, count: Int) {
+            line([p(x,y),p(x+dx,y+dy)],color:ink.opacity(0.75),width:0.004)
+            for i in 1...count {
+                let t=CGFloat(i)/CGFloat(count+1), cx=x+dx*t, cy=y+dy*t
+                for sign: CGFloat in [-1,1] {
+                    var leaf=Path();leaf.move(to:p(cx,cy));let tip=p(cx+sign*(0.075-0.038*t),cy-0.055)
+                    leaf.addQuadCurve(to:tip,control:p(cx+sign*0.072,cy+0.006))
+                    leaf.addQuadCurve(to:p(cx,cy),control:p(cx+sign*0.006,cy-0.072));leaf.closeSubpath()
+                    c.fill(leaf,with:.color(sign>0 ? accent:ink.opacity(0.7)))
+                }
+            }
+        }
+        // Phase shifts the elevation of one distant disc, not a fictional local sun position.
+        let phaseY: [CGFloat] = [0.09,0.27,0.05,0.30]
+        switch palette.style {
+        case "forest":
+            mountain(0.85,0.14,accent.opacity(0.7));mountain(0.93,0.08,ink.opacity(0.3))
+            branch(x:0.96,y:1.04,dx:-0.15,dy:-0.53,count:7)
+            branch(x:1.03,y:0.83,dx:-0.06,dy:-0.59,count:6)
+            branch(x:0.04,y:1.03,dx:0.09,dy:-0.34,count:4)
+        case "ocean":
+            for i in 0..<5 { wave(0.66+CGFloat(i)*0.065,0.10-CGFloat(i)*0.011,i%2==0 ? accent:ink.opacity(0.75),fill:i==4) }
+            ellipse(0.73,phaseY[phase.rawValue],0.19,0.19,accent.opacity(0.65))
+        case "sunset":
+            ellipse(0.71,phaseY[phase.rawValue]+0.12,0.22,0.22,accent)
+            mountain(0.78,0.16,accent);mountain(0.88,0.12,ink.opacity(0.5));mountain(0.97,0.08,ink.opacity(0.8))
+        case "midnight":
+            ellipse(0.74,0.10+(phase == .dusk ? 0.12:0),0.18,0.18,accent)
+            for i in 0..<36 { let x=CGFloat((i*37+19)%97)/97, y=CGFloat((i*23+7)%80)/100
+                if x>0.67 || y<0.17 { ellipse(x,y,0.004+CGFloat(i%3)*0.003,0.004+CGFloat(i%3)*0.003,ink) }
+            }
+            mountain(0.90,0.10,accent.opacity(0.6))
+        case "minimal", "linen":
+            // Sparse deterministic paper fibers, printed border forms, and ink sprig.
+            for i in 0..<170 { let x=CGFloat((i*37+7)%173)/173, y=CGFloat((i*59+19)%179)/179
+                line([p(x,y),p(x+0.006+CGFloat(i%4)*0.003,y+0.001)],color:ink.opacity(i%4==0 ? 0.25:0.09),width:0.001)
+            }
+            if palette.style == "linen" { branch(x:0.92,y:1.03,dx:-0.08,dy:-0.41,count:5) }
+            else { wave(0.91,0.045,accent.opacity(0.8));wave(0.94,0.045,ink.opacity(0.35)) }
+        case "clay":
+            for i in 0..<6 { wave(0.77+CGFloat(i)*0.041,0.16-CGFloat(i)*0.011,i%2==0 ? accent:ink.opacity(0.65),fill:i==5) }
+            var arc=Path();arc.move(to:p(0.77,-0.05));arc.addQuadCurve(to:p(1.04,0.40),control:p(0.98,0.08));c.stroke(arc,with:.color(accent),style:StrokeStyle(lineWidth:0.035,lineCap:.round))
+        case "dawn":
+            ellipse(0.72,phaseY[phase.rawValue]+0.09,0.24,0.24,accent)
+            mountain(0.76,0.11,accent);mountain(0.90,0.15,ink.opacity(0.52));mountain(0.98,0.07,accent.opacity(0.6))
+        default:
+            wave(0.92,0.06,accent.opacity(0.65));wave(0.97,0.04,ink.opacity(0.4))
+        }
+    }
+}
+
+enum EditorialWidgetSize { case small, medium, large }
+
+/// The exact same type, art, and layout are rendered in WidgetKit and the app's
+/// appearance previews. Parent supplies a content-area proposal (WidgetKit has
+/// already inset its system margins); only the text measurement uses geometry.
+struct WidgetEditorialCard: View {
+    let text: String
+    let scopeTitle: String
+    let scopeIcon: String
+    let dateLabel: String?
+    let quote: String?
+    let interval: DateInterval?
+    let date: Date
+    let theme: ThemeData
+    let size: EditorialWidgetSize
+    let usesSystemInk: Bool
+    var isEmpty = false
+    var previewStaticProgress = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .title3) private var scaledBase = 20.0
+
+    private var palette: WidgetEditorialPalette { .init(theme: theme) }
+    private var ink: Color { usesSystemInk ? .primary : palette.ink.color }
+    private var base: CGFloat {
+        let value: CGFloat = size == .small ? 21 : size == .medium ? 25 : 34
+        return value * min(1.7, max(0.9, scaledBase/20))
+    }
+    private var minimum: CGFloat { size == .small ? 14 : size == .medium ? 16 : 20 }
+    private var hasImage: Bool { size != .small && !dynamicTypeSize.isAccessibilitySize && theme.cachedImageKey != nil && theme.attributionText?.isEmpty == false && WidgetCachedArtwork.image(for:theme) != nil }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let compact = proxy.size.height < 116 || dynamicTypeSize.isAccessibilitySize
+            let showQuote = size == .large && !compact && proxy.size.height >= 228 && quote?.isEmpty == false
+            let headerHeight: CGFloat = compact ? 15 : 19
+            let footerHeight: CGFloat = compact ? 0 : (hasImage && size != .small ? 26 : 15)
+            let quoteHeight: CGFloat = showQuote ? min(54, proxy.size.height*0.18) : 0
+            let gap: CGFloat = compact ? 5 : 8
+            let textHeight = max(1, proxy.size.height - headerHeight - footerHeight - quoteHeight - (showQuote ? gap*3 : gap*2))
+            VStack(alignment: .leading, spacing: gap) {
+                header(compact: compact).frame(height:headerHeight)
+                readableText(width:proxy.size.width, height:textHeight)
+                    .frame(width:proxy.size.width,height:textHeight,alignment:.leading)
+                if showQuote, let quote { Text(verbatim: quote).font(.system(size:14,weight:.regular,design:.serif)).italic()
+                    .lineLimit(2).truncationMode(.tail).foregroundStyle(ink).frame(height:quoteHeight,alignment:.topLeading) }
+                if !compact { footer.frame(height:footerHeight,alignment:.bottomLeading) }
+            }
+            .frame(width:proxy.size.width,height:proxy.size.height,alignment:.topLeading)
+        }
+        .accessibilityElement(children: .combine)
+        .foregroundStyle(ink)
+    }
+
+    private func header(compact: Bool) -> some View {
+        HStack(spacing:5) {
+            Image(systemName:scopeIcon).font(.system(size:compact ? 11:12,weight:.medium)).accessibilityHidden(true)
+            Text(verbatim:scopeTitle).font(.system(size:compact ? 10:11,weight:.semibold)).lineLimit(1)
+                .accessibilityLabel(Text(verbatim:compact ? [scopeTitle,dateLabel].compactMap{$0}.joined(separator:", ") : scopeTitle))
+            Spacer(minLength:4)
+            if let interval, interval.duration > 0 {
+                progress(interval).frame(width:size == .small ? 27:42).accessibilityLabel(Text("Intention period progress"))
+            }
+        }
+    }
+    @ViewBuilder private func progress(_ interval: DateInterval) -> some View {
+        if reduceMotion || previewStaticProgress || date < interval.start || date >= interval.end {
+            let fraction = min(1,max(0,date.timeIntervalSince(interval.start)/interval.duration))
+            // Real static date fraction for Reduce Motion and actual-size app
+            // previews; also works in a host ImageRenderer without NSProgress.
+            GeometryReader { proxy in
+                ZStack(alignment:.leading) {
+                    Capsule().fill(ink.opacity(0.23))
+                    Capsule().fill(ink).frame(width:proxy.size.width*fraction)
+                }
+            }
+            .frame(height:3)
+            .accessibilityElement(children:.ignore)
+            .accessibilityValue(Text(fraction.formatted(.percent.precision(.fractionLength(0)))))
+        } else {
+            ProgressView(timerInterval:interval.start...interval.end,countsDown:false,label:{EmptyView()},currentValueLabel:{EmptyView()})
+                .progressViewStyle(.linear).tint(ink)
+        }
+    }
+    private var footer: some View {
+        VStack(alignment:.leading,spacing:2) {
+            HStack(spacing:4) {
+                if let dateLabel { Text(verbatim:dateLabel).lineLimit(1).minimumScaleFactor(0.8) }
+                Spacer(minLength:1)
+                if isEmpty { Text("Tap to create").lineLimit(1).minimumScaleFactor(0.8) }
+                Image(systemName: "arrow.up.forward").font(.system(size:10,weight:.medium)).accessibilityHidden(true)
+            }
+            if hasImage, size != .small, let credit=theme.attributionText { Text(verbatim:credit).lineLimit(1).minimumScaleFactor(0.8) }
+        }
+        .font(.system(size:11,weight:.medium))
+    }
+    private func exact(_ fontSize: CGFloat) -> some View {
+        Text(verbatim: text).font(palette.font(for:theme,size:fontSize)).multilineTextAlignment(.leading)
+            .lineSpacing(1).fixedSize(horizontal:false,vertical:true)
+    }
+    private func readableText(width: CGFloat, height: CGFloat) -> some View {
+        let minSize = max(minimum, dynamicTypeSize.isAccessibilitySize ? minimum+2:minimum)
+        let preferred=max(minSize,base)
+        let sizes = [preferred, max(minSize,preferred*0.87), max(minSize,preferred*0.74), minSize]
+        return ViewThatFits(in:.vertical) {
+            exact(sizes[0]).frame(width:width,alignment:.leading)
+            exact(sizes[1]).frame(width:width,alignment:.leading)
+            exact(sizes[2]).frame(width:width,alignment:.leading)
+            exact(sizes[3]).frame(width:width,alignment:.leading)
+            // Only if none of the complete original-text candidates fits.
+            // Keep a full accessible label and an explicit open affordance.
+            VStack(alignment:.leading,spacing:3) {
+                Text(verbatim:text).font(palette.font(for:theme,size:minSize)).multilineTextAlignment(.leading)
+                    .lineLimit(max(1,Int((height-15)/(minSize*1.35)))).truncationMode(.tail)
+                    .frame(width:width,alignment:.leading)
+                if height>=minSize*1.35+15 { Text("Open Attunetion").font(.system(size:10,weight:.semibold)).lineLimit(1) }
+            }
+            .frame(width:width,height:height,alignment:.leading)
+        }
+        .frame(width:width,height:height,alignment:.leading)
+        .accessibilityElement(children:.ignore).accessibilityLabel(Text(verbatim:text))
+        .privacySensitive()
+    }
+}

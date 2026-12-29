@@ -1,91 +1,64 @@
-//
-//  SmallWidgetView.swift
-//  IntentionWidget
-//
-//  Created by Nathan Fennel on 12/2/25.
-//
-
 import SwiftUI
 import WidgetKit
 
-/// Small widget view (systemSmall) - Beautiful, centered design
 struct SmallWidgetView: View {
     var entry: IntentionWidgetProvider.Entry
-    
-    private var placeholderText: String {
-        let userState = WidgetDataService.shared.getUserState()
-        
-        // If we have user state, use it
-        if let state = userState {
-            // First time user
-            if !state.hasSetIntentionsBefore {
-                return String(localized: "Set your first intention")
-            }
-            
-            // User has set intentions before - suggest today
-            // Check if hasn't set monthly and it's been 10+ days
-            if !state.hasSetMonthlyBefore, let days = state.daysSinceLastIntention, days >= 10 {
-                return String(localized: "Try an intention pack to stay focused")
-            }
-            return String(localized: "Set your intention for today")
+    var body: some View { IntentionEditorialWidget(entry: entry, size: .small) }
+}
+
+/// One home-screen widget composition; accessories and spatial posters keep
+/// their platform-specific implementations.
+struct IntentionEditorialWidget: View {
+    let entry: IntentionWidgetProvider.Entry
+    let size: EditorialWidgetSize
+    @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var theme: ThemeData { entry.theme ?? WidgetTheme.ocean }
+    private var scope: IntentionScope? { entry.intention.flatMap { IntentionScope(rawValue:$0.scope.lowercased()) } }
+    private var scopeInfo: (String,String) {
+        guard let scope else { return (String(localized:"Daily Intention"),"target") }
+        switch scope {
+        case .day: return (String(localized:"Today"),"sun.max")
+        case .week: return (String(localized:"This Week"),"calendar")
+        case .month: return (String(localized:"This Month"),"calendar.badge.clock")
+        case .season: return (String(localized:"This Season"),"leaf")
+        case .year: return (String(localized:"This Year"),"calendar.circle")
         }
-        
-        // No user state available - likely first time user or state not synced yet
-        // Default to "Set your first intention" as it's the most helpful message
-        return String(localized: "Set your first intention")
     }
-    
+    private var placeholder: String {
+        guard let state=WidgetDataService.shared.getUserState(), state.hasSetIntentionsBefore else { return String(localized:"Set your first intention") }
+        if !state.hasSetMonthlyBefore, let days=state.daysSinceLastIntention, days>=10 { return String(localized:"Try an intention pack to stay focused") }
+        return String(localized:"Set your intention for today")
+    }
+    private var dateLabel: String? {
+        guard let intention=entry.intention, let scope else { return nil }
+        switch scope {
+        case .day: return intention.scopeDate.formatted(.dateTime.month(.abbreviated).day())
+        case .week: return scope.dateRangeLabel(for:intention.scopeDate)
+        case .month: return intention.scopeDate.formatted(.dateTime.month(.wide).year())
+        case .season,.year: return scope.dateRangeLabel(for:intention.scopeDate)
+        }
+    }
+    private var url: URL? {
+        if let intention=entry.intention { return URL(string:"dailyintentions://intention/\(intention.id.uuidString)") }
+        return URL(string:"dailyintentions://new")
+    }
     var body: some View {
-        Group {
-            // Content
-            if let intention = entry.intention {
-                VStack(spacing: 0) {
-                    Spacer()
-                    
-                    // Intention text - centered and elegant
-                    Text(intention.text)
-                        .font(.system(size: 16, weight: .medium, design: .rounded))
-                        .foregroundColor(entry.theme.map { WidgetTheme.color(from: $0.textColor) } ?? .white)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(nil)
-                        .lineSpacing(2)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .fixedSize(horizontal: false, vertical: true)
-                    
-                    Spacer()
-                }
-            } else {
-                // Empty state - elegant and inviting with contextual placeholder
-                VStack(spacing: 8) {
-                    Image(systemName: "target")
-                        .font(.system(size: 24, weight: .light))
-                        .foregroundColor(.white.opacity(0.7))
-                    
-                    Text(placeholderText)
-                        .font(.system(size: 14, weight: .medium, design: .rounded))
-                        .foregroundColor(.white.opacity(0.9))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 8)
-                    
-                    Text(String(localized: "Tap to create"))
-                        .font(.system(size: 11, weight: .regular, design: .rounded))
-                        .foregroundColor(.white.opacity(0.7))
-                }
+        let phase = WidgetDayPhase(date:entry.date)
+        let scopeInterval = entry.intention.flatMap { scope?.interval(containing:$0.scopeDate) }
+        // On iOS 17 WidgetKit provides the margins. No second inset is added.
+        WidgetEditorialCard(text:entry.intention?.text ?? placeholder,scopeTitle:scopeInfo.0,scopeIcon:scopeInfo.1,
+            dateLabel:dateLabel,quote:entry.intention?.quote,interval:scopeInterval,date:entry.date,theme:theme,size:size,
+            usesSystemInk:renderingMode != .fullColor || !showsBackground,isEmpty:entry.intention == nil)
+            .widgetURL(url)
+            .containerBackground(for:.widget) {
+                WidgetEditorialArtwork(theme:theme,phase:reduceMotion ? .day:phase,allowsCachedPhoto:size != .small && !dynamicTypeSize.isAccessibilitySize && renderingMode == .fullColor && showsBackground)
+                    .id(reduceMotion ? WidgetDayPhase.day : phase)
+                    .transition(.opacity)
+                    .animation(reduceMotion ? nil : .easeInOut(duration:0.6), value:reduceMotion ? WidgetDayPhase.day : phase)
             }
-        }
-        .widgetURL(entry.intention != nil 
-            ? URL(string: "dailyintentions://intention/\(entry.intention!.id.uuidString)")
-            : URL(string: "dailyintentions://new"))
-        .containerBackground(for: .widget) {
-            ZStack {
-                // Beautiful gradient background
-                WidgetTheme.gradient(for: entry.theme)
-                
-                // Subtle overlay for depth
-                WidgetTheme.overlayGradient()
-            }
-        }
     }
 }
