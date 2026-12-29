@@ -73,7 +73,7 @@ import Combine
                 bytes=try await fetch(WidgetRemoteCatalog.base.appendingPathComponent("catalog.json"),limit:WidgetRemoteCatalog.legacyManifestLimit,mime:"application/json");expectedSchema=1
             }
             guard let next=WidgetRemoteCatalog.decode(bytes),next.schemaVersion==expectedSchema,
-                  catalog?.accepts(next) != false else {throw URLError(.cannotDecodeContentData)}
+                  catalog?.accepts(next) != false,WidgetRemoteCatalog.acceptsPersisted(next,bytes:bytes,container:container) else {throw URLError(.cannotDecodeContentData)}
             try WidgetRemoteCatalog.storeCatalog(bytes,catalog:next,container:container)
             catalog=next;available.formIntersection(Set(next.photos.map(\.id)))
         } catch { if !Task.isCancelled { failed=true } }

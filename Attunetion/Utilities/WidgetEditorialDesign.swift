@@ -699,27 +699,55 @@ struct WidgetRemoteCatalog: Codable, Equatable {
               let names=try? FileManager.default.contentsOfDirectory(atPath:dir.path) else {return false}
         return !Set([v2CacheName,v2BackupName,v2SeenName]).isDisjoint(with:names)
     }
+    /// Durable accepted v2 identity survives loss of both metadata copies.
+    /// A valid HTTPS successor cannot rebind or omit any accepted image ID,
+    /// roll back a revision, or change the same revision's exact bytes.
+    struct Recovery:Codable,Equatable {
+        let schemaVersion,revision:Int
+        let manifestSHA256:String
+        let bindings:[String:String]
+        init(catalog:WidgetRemoteCatalog,bytes:Data) {
+            schemaVersion=2;revision=catalog.revision;manifestSHA256=WidgetRemoteCatalog.hash(bytes)
+            bindings=Dictionary(uniqueKeysWithValues:catalog.photos.map{($0.id,$0.sha256)})
+        }
+        func accepts(_ value:WidgetRemoteCatalog,bytes:Data)->Bool {
+            guard value.schemaVersion==2,value.revision>=revision,
+                  value.revision != revision || WidgetRemoteCatalog.hash(bytes)==manifestSHA256 else {return false}
+            let map=Dictionary(uniqueKeysWithValues:value.photos.map{($0.id,$0.sha256)})
+            return bindings.allSatisfy{map[$0.key]==$0.value}
+        }
+    }
+    static func decodeRecovery(_ bytes:Data)->Recovery? {
+        guard bytes.count<=manifestLimit,let value=try? JSONDecoder().decode(Recovery.self,from:bytes),value.schemaVersion==2,value.revision>0,
+              isSHA(value.manifestSHA256),(1...maxPhotos).contains(value.bindings.count),Set(value.bindings.values).count==value.bindings.count,
+              value.bindings.allSatisfy({isRemoteID($0.key) && isSHA($0.value)}) else {return nil}
+        return value
+    }
+    private static func recovery(container:URL?)->Recovery? {
+        guard let data=read(v2SeenName,limit:manifestLimit,container:container) else {return nil};return decodeRecovery(data)
+    }
+    private static func legacyCached(container:URL?)->Self? {
+        if let bytes=read("catalog.json",limit:legacyManifestLimit,container:container),let value=decode(bytes),value.schemaVersion==1 {return value};return nil
+    }
+    static func acceptsPersisted(_ next:Self,bytes:Data,container:URL?=nil)->Bool {
+        guard legacyCached(container:container)?.accepts(next) != false else {return false}
+        if hasV2Cache(container:container) {
+            guard let prior=recovery(container:container),prior.accepts(next,bytes:bytes) else {return false}
+        }
+        return true
+    }
     private static func validV2(_ name:String,container:URL?)->Self? {
-        guard let data=read(name,limit:manifestLimit,container:container),let value=decode(data),value.schemaVersion==2 else {return nil}
+        guard let prior=recovery(container:container),let data=read(name,limit:manifestLimit,container:container),let value=decode(data),
+              value.schemaVersion==2,value.revision==prior.revision,prior.accepts(value,bytes:data) else {return nil}
         return value
     }
     static func cached(container:URL? = nil) -> Self? {
-        let legacy:Self?
-        if let bytes=read("catalog.json",limit:legacyManifestLimit,container:container),let value=decode(bytes),value.schemaVersion==1 {legacy=value}
-        else {legacy=nil}
+        let legacy=legacyCached(container:container)
         if hasV2Cache(container:container) {
             let primary=validV2(v2CacheName,container:container),backup=validV2(v2BackupName,container:container)
-            let result:Self?
-            switch (primary,backup) {
-            case let (a?,b?):
-                if a.revision>=b.revision {result=b.accepts(a) ? a:nil}
-                else {result=a.accepts(b) ? b:nil}
-            case let (a?,nil):result=a
-            case let (nil,b?):result=b
-            case (nil,nil):result=nil
-            }
-            // A damaged or conflicting v2 cache must not silently become v1.
-            guard let result,legacy?.accepts(result) != false else {return nil};return result
+            // Both valid copies must match the same accepted exact revision.
+            if let primary,let backup,primary != backup {return nil}
+            guard let result=primary ?? backup,legacy?.accepts(result) != false else {return nil};return result
         }
         return legacy
     }
@@ -729,15 +757,16 @@ struct WidgetRemoteCatalog: Codable, Equatable {
               now.timeIntervalSince(modified)>=0,now.timeIntervalSince(modified)<86400,
               let bytes=read(name,limit:manifestLimit,container:container),let decoded=decode(bytes),decoded==catalog else {return false}
         // If a valid backup rescued a corrupt primary, try the network now.
-        if catalog.schemaVersion==2 {return validV2(v2BackupName,container:container)==catalog}
+        if catalog.schemaVersion==2 {return validV2(name,container:container)==catalog && validV2(v2BackupName,container:container)==catalog}
         return !hasV2Cache(container:container)
     }
     static func storeCatalog(_ data:Data,catalog:Self,container:URL?=nil)throws {
-        guard decode(data)==catalog else {throw CocoaError(.fileWriteUnknown)}
+        guard decode(data)==catalog,acceptsPersisted(catalog,bytes:data,container:container) else {throw CocoaError(.fileWriteUnknown)}
         if catalog.schemaVersion==2 {
-            // Backup first, then primary. Either atomic write remains usable;
-            // reading resolves only compatible revisions, never a v1 downgrade.
-            try write(Data([2]),name:v2SeenName,container:container)
+            // Record the exact accepted revision/map first, then both copies
+            // atomically. A crash may require recovery, never a downgrade.
+            let marker=try JSONEncoder().encode(Recovery(catalog:catalog,bytes:data))
+            try write(marker,name:v2SeenName,container:container)
             try write(data,name:v2BackupName,container:container)
             try write(data,name:v2CacheName,container:container)
         } else {guard !hasV2Cache(container:container) else {throw CocoaError(.fileWriteUnknown)};try write(data,name:"catalog.json",container:container)}
@@ -787,7 +816,7 @@ struct WidgetRemoteCatalog: Codable, Equatable {
         let catalogs:Set<String>=["catalog.json",v2CacheName,v2BackupName,v2SeenName]
         guard let dir=directory(container),catalogs.contains(name) || (name.hasSuffix(".jpg") && isSHA(String(name.dropLast(4)))) else {throw CocoaError(.fileWriteInvalidFileName)}
         guard data.count <= (catalogs.contains(name) ? (name=="catalog.json" ? legacyManifestLimit:manifestLimit):imageLimit),
-              name != v2SeenName || data==Data([2]) else {throw CocoaError(.fileWriteOutOfSpace)}
+              name != v2SeenName || decodeRecovery(data) != nil else {throw CocoaError(.fileWriteOutOfSpace)}
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
         let info=try dir.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])
         guard info.isDirectory==true,info.isSymbolicLink != true else { throw CocoaError(.fileWriteUnknown) }

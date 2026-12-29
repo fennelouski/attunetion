@@ -93,6 +93,29 @@ final class FixtureProtocol:URLProtocol {
         let fresh=URL(fileURLWithPath:container.path+"-fresh")
         let new=WidgetRemotePhotoService(container:fresh,session:URLSession(configuration:config))
         FixtureProtocol.status[v2]=403;let denied=FixtureProtocol.calls.count;await new.refresh();precondition(new.failed && new.catalog==nil);exactCalls([v2],after:denied)
-        print("PASS actual service 640 rows/\(encoded.count) metadata bytes; v1 only literal404 fallback, immutable upgrade, lazy selected file/cache, offline/damaged recent catalog recovery, no downgrade/conflict/oversize/credential")
+        // A cold nil catalog must retain exact accepted prior bindings/revision.
+        let rev2=WidgetRemoteCatalog(schemaVersion:2,revision:2,photos:full.photos,localizedCategories:full.localizedCategories)
+        let rev2Bytes=try JSONEncoder().encode(rev2)
+        FixtureProtocol.status[v2]=nil;FixtureProtocol.files[v2]=("application/json",rev2Bytes)
+        await hold.refresh(force:true);precondition(hold.catalog==rev2 && !hold.failed)
+        for name in [WidgetRemoteCatalog.v2CacheName,WidgetRemoteCatalog.v2BackupName] {
+            try WidgetRemoteCatalog.write(Data("corrupt".utf8),name:name,container:container)
+        }
+        let cold=service();precondition(cold.catalog==nil)
+        let removed=WidgetRemoteCatalog(schemaVersion:2,revision:3,photos:Array(rev2.photos.dropFirst()))
+        let changed=WidgetRemotePhoto(id:first.id,name:first.name,category:first.category,localizedNames:first.localizedNames,sha256:String(repeating:"f",count:64),byteLength:first.byteLength,width:first.width,height:first.height)
+        let rebound=WidgetRemoteCatalog(schemaVersion:2,revision:3,photos:[changed]+Array(rev2.photos.dropFirst()))
+        for invalid in [encoded,try JSONEncoder().encode(removed),try JSONEncoder().encode(rebound)] {
+            FixtureProtocol.files[v2]=("application/json",invalid);let start=FixtureProtocol.calls.count;await cold.refresh(force:true)
+            precondition(cold.failed && cold.catalog==nil);exactCalls([v2],after:start)
+            precondition(WidgetRemoteCatalog.image(for:first.theme,container:container) != nil)
+        }
+        FixtureProtocol.files[v2]=("application/json",rev2Bytes);await cold.refresh(force:true);precondition(cold.catalog==rev2 && !cold.failed)
+        // Damaged durable pin plus damaged copies is a hard hold, not blind reset.
+        let marker=WidgetRemoteCatalog.safeFile(WidgetRemoteCatalog.v2SeenName,container:container)!
+        try Data("corrupt pin".utf8).write(to:marker,options:.atomic)
+        let pinLost=service();precondition(pinLost.catalog==nil)
+        await pinLost.refresh(force:true);precondition(pinLost.failed && pinLost.catalog==nil)
+        print("PASS actual service 640 rows/\(encoded.count) metadata bytes; v1 only literal404 fallback, immutable upgrade, lazy selected file/cache, offline/damaged recent catalog recovery, durable cold v2 rollback/rebind/omission/corrupt-pin holds and no downgrade/conflict/oversize/credential")
     }
 }
