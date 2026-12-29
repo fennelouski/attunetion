@@ -704,7 +704,9 @@ struct WidgetRemoteCatalog: Codable, Equatable {
         return value
     }
     static func cached(container:URL? = nil) -> Self? {
-        let legacy=read("catalog.json",limit:legacyManifestLimit,container:container).flatMap(decode).flatMap{$0.schemaVersion==1 ? $0:nil}
+        let legacy:Self?
+        if let bytes=read("catalog.json",limit:legacyManifestLimit,container:container),let value=decode(bytes),value.schemaVersion==1 {legacy=value}
+        else {legacy=nil}
         if hasV2Cache(container:container) {
             let primary=validV2(v2CacheName,container:container),backup=validV2(v2BackupName,container:container)
             let result:Self?
@@ -725,7 +727,7 @@ struct WidgetRemoteCatalog: Codable, Equatable {
         let name=cacheName(schema:catalog.schemaVersion)
         guard let file=safeFile(name,container:container),let modified=try? file.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate,
               now.timeIntervalSince(modified)>=0,now.timeIntervalSince(modified)<86400,
-              read(name,limit:manifestLimit,container:container).flatMap(decode)==catalog else {return false}
+              let bytes=read(name,limit:manifestLimit,container:container),let decoded=decode(bytes),decoded==catalog else {return false}
         // If a valid backup rescued a corrupt primary, try the network now.
         if catalog.schemaVersion==2 {return validV2(v2BackupName,container:container)==catalog}
         return !hasV2Cache(container:container)
