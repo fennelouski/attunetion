@@ -41,7 +41,7 @@ final class FixtureProtocol:URLProtocol {
         let beforeLocal=FixtureProtocol.calls.count;await restored.load(first);precondition(restored.available==Set([first.id]));exactCalls([],after:beforeLocal)
         precondition(WidgetRemoteCatalog.image(for:first.theme,container:container) != nil)
         try WidgetRemoteCatalog.write(Data("invalid JSON".utf8),name:"catalog.json",container:container)
-        let corrupt=service();precondition(corrupt.catalog==nil);FixtureProtocol.offline=false
+        var corrupt=service();precondition(corrupt.catalog==nil);FixtureProtocol.offline=false
         let beforeCorrupt=FixtureProtocol.calls.count;await corrupt.refresh();precondition(corrupt.catalog==legacy);exactCalls([v2,v1],after:beforeCorrupt)
         // 600 synthetic metadata-only rows; no fabricated image is loaded or
         // published. All 40 original public records retained byte-equivalent.
@@ -50,11 +50,16 @@ final class FixtureProtocol:URLProtocol {
         let encoded=try JSONEncoder().encode(full);precondition(encoded.count<WidgetRemoteCatalog.manifestLimit && WidgetRemoteCatalog.decode(encoded)==full)
         precondition(full.photos.count==640 && full.filteredPhotos(query:"Synthetic photo",category:"Forest").count==300 && full.filteredPhotos(query:"Synthetic photo 600",category:nil).count==1)
         precondition(full.categories.contains("Forest"))
-        FixtureProtocol.files[v2]=("application/json",encoded);let beforeUpgrade=FixtureProtocol.calls.count;await corrupt.refresh(force:true)
+        FixtureProtocol.files[v2]=("application/json",encoded)
+        // Cold app upgrade: the legacy cache is recent and valid, but the first
+        // non-forced gallery opening still probes v2 (no 24-hour upgrade delay).
+        corrupt=service();precondition(corrupt.catalog==legacy && WidgetRemoteCatalog.freshCache(legacy,now:Date(),container:container))
+        let beforeUpgrade=FixtureProtocol.calls.count;await corrupt.refresh()
         precondition(corrupt.catalog==full && corrupt.available.isEmpty);exactCalls([v2],after:beforeUpgrade)
         await corrupt.load(first);precondition(corrupt.available==Set([first.id]));exactCalls([v2],after:beforeUpgrade)
         precondition(WidgetRemoteCatalog.read("catalog.json",limit:WidgetRemoteCatalog.legacyManifestLimit,container:container)==data)
         precondition(WidgetRemoteCatalog.cached(container:container)==full)
+        let freshV2=service(),beforeFreshV2=FixtureProtocol.calls.count;await freshV2.refresh();precondition(freshV2.catalog==full);exactCalls([],after:beforeFreshV2)
         // No v1 fallback on 404 once v2 has been accepted, or on malformed 200/403/503.
         for code in [404,403,503,200] {
             FixtureProtocol.status[v2]=code;FixtureProtocol.files[v2]=("application/json",Data("bad JSON".utf8))

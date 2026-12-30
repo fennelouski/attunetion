@@ -81,7 +81,7 @@ The 640-photo catalog needs a single small bounded metadata index (synthetic
 640-row proof 130.7 KB), not hundreds of per-photo catalog requests. Gallery
 search/categories filter locally; rows verify disk on appearance/selection and
 only download missing verified bytes, with at most three active downloads.
-Foreground gallery opening checks a valid cache daily; manual refresh and
+Foreground gallery opening checks a valid v2 cache daily; a fresh legacy v1 cache never delays the initial v2 probe after upgrade. Manual refresh and
 corrupt-cache recovery are explicit. Prefer v2, fallback to v1 only on a real
 HTTP 404 and only before v2 has ever been seen. A malformed response, 403, 5xx,
 offline or corrupt v2 never silently downgrades; primary/backup v2 plus a local

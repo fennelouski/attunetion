@@ -58,7 +58,8 @@ import Combine
         let now=Date()
         if !force {
             if let lastAttempt,now.timeIntervalSince(lastAttempt)<60 { return }
-            if let catalog,WidgetRemoteCatalog.freshCache(catalog,now:now,container:container) {return}
+            // A fresh legacy cache must not delay the first v2 probe after an app upgrade.
+            if let catalog,catalog.schemaVersion==2,WidgetRemoteCatalog.freshCache(catalog,now:now,container:container) {return}
         }
         refreshing=true;lastAttempt=now;failed=false
         defer { refreshing=false }
