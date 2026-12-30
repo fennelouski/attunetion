@@ -15,6 +15,7 @@ struct FlowChecks {
         let scopeCount = IntentionScope.allCases.count
         let today = Calendar.current.startOfDay(for: Date())
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
+        precondition(repository.nextAvailableDate(for: .day, from: today) == today)
         try repository.create(IntentionScope.allCases.map {
             Intention(text: "Synthetic \($0.rawValue)", scope: $0, date: today)
         })
@@ -24,6 +25,7 @@ struct FlowChecks {
         for scope in IntentionScope.allCases {
             precondition(repository.getIntention(for: today, scope: scope)?.scope == scope)
             precondition(repository.getIntentions(scope: scope).count == 1)
+            precondition(repository.nextAvailableDate(for: scope, from: today) == scope.interval(containing: today)?.end)
         }
         print("PASS: Whole guide persists; date/scope queries and the main context see all supported scope records")
         do {
@@ -40,6 +42,9 @@ struct FlowChecks {
         let existing = repository.getIntention(for: today, scope: .day)!
         existing.text = "Pending edit preserved"
         try repository.create(Intention(text: "Tomorrow", scope: .day, date: tomorrow))
+        precondition(repository.nextAvailableDate(for: .day, from: today) == Calendar.current.date(byAdding: .day, value: 2, to: today))
+        precondition(repository.getCurrentDisplayIntention(at: today)?.id == existing.id)
+        print("PASS: The composer skips occupied periods and keeps the most specific current intention")
         let checkContext = ModelContext(container)
         let reloaded = try checkContext.fetch(FetchDescriptor<Intention>())
         precondition(reloaded.count == scopeCount + 1 && reloaded.contains { $0.text == "Pending edit preserved" })

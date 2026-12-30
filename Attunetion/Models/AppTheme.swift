@@ -211,10 +211,10 @@ extension AppTheme {
         isPreset: true,
         // Light mode - soft, calming, spa-like sage green theme
         lightBackground: ThemeColor(hex: "#FAF9F6"), // Soft cream background
-        lightPrimaryText: ThemeColor(hex: "#2D3748"), // Deep charcoal text
-        lightSecondaryText: ThemeColor(hex: "#718096"), // Muted gray text
-        lightAccent: ThemeColor(hex: "#7C9A9B"), // Sage green accent
-        lightButtonBackground: ThemeColor(hex: "#5B7A7B"), // Deeper sage button
+        lightPrimaryText: ThemeColor(hex: "#173A40"), // Deep charcoal text
+        lightSecondaryText: ThemeColor(hex: "#526172"), // Muted gray text
+        lightAccent: ThemeColor(hex: "#40646A"), // Sage green accent
+        lightButtonBackground: ThemeColor(hex: "#405F65"), // Deeper sage button
         lightButtonText: ThemeColor(hex: "#FFFFFF"), // White text
         lightSecondaryButtonBackground: ThemeColor(hex: "#E8E8E8"), // Light gray button
         lightSecondaryButtonText: ThemeColor(hex: "#4B5563"), // Dark gray text
@@ -222,10 +222,10 @@ extension AppTheme {
         darkBackground: ThemeColor(hex: "#1A1A1A"), // Deep charcoal
         darkPrimaryText: ThemeColor(hex: "#F5F5F5"), // Soft white text
         darkSecondaryText: ThemeColor(hex: "#A0AEC0"), // Light gray text
-        darkAccent: ThemeColor(hex: "#7C9A9B"), // Sage green accent
-        darkButtonBackground: ThemeColor(hex: "#5B7A7B"), // Deeper sage button
+        darkAccent: ThemeColor(hex: "#A8C9C8"), // Sage green accent
+        darkButtonBackground: ThemeColor(hex: "#405F65"), // Deeper sage button
         darkButtonText: ThemeColor(hex: "#FFFFFF"), // White text
-        darkSecondaryButtonBackground: ThemeColor(hex: "#2D3748"), // Dark gray button
+        darkSecondaryButtonBackground: ThemeColor(hex: "#173A40"), // Dark gray button
         darkSecondaryButtonText: ThemeColor(hex: "#D1D5DB") // Light gray text
     )
     
@@ -236,17 +236,17 @@ extension AppTheme {
         isPreset: true,
         lightBackground: ThemeColor(hex: "#FEF5E7"), // Warm cream background
         lightPrimaryText: ThemeColor(hex: "#7C2D12"), // Deep orange text
-        lightSecondaryText: ThemeColor(hex: "#EA580C"), // Bright orange text
-        lightAccent: ThemeColor(hex: "#F97316"), // Vibrant orange accent
-        lightButtonBackground: ThemeColor(hex: "#EA580C"), // Orange button
+        lightSecondaryText: ThemeColor(hex: "#A23812"), // Bright orange text
+        lightAccent: ThemeColor(hex: "#AA4017"), // Vibrant orange accent
+        lightButtonBackground: ThemeColor(hex: "#A23812"), // Orange button
         lightButtonText: ThemeColor(hex: "#FFFFFF"), // White text
         lightSecondaryButtonBackground: ThemeColor(hex: "#FED7AA"), // Light orange button
         lightSecondaryButtonText: ThemeColor(hex: "#9A3412"), // Dark orange text
         darkBackground: ThemeColor(hex: "#451A03"), // Dark brown
         darkPrimaryText: ThemeColor(hex: "#FFEDD5"), // Light cream text
         darkSecondaryText: ThemeColor(hex: "#FDBA74"), // Light orange text
-        darkAccent: ThemeColor(hex: "#F97316"), // Vibrant orange accent
-        darkButtonBackground: ThemeColor(hex: "#EA580C"), // Orange button
+        darkAccent: ThemeColor(hex: "#FFB178"), // Vibrant orange accent
+        darkButtonBackground: ThemeColor(hex: "#A23812"), // Orange button
         darkButtonText: ThemeColor(hex: "#FFFFFF"), // White text
         darkSecondaryButtonBackground: ThemeColor(hex: "#7C2D12"), // Dark orange button
         darkSecondaryButtonText: ThemeColor(hex: "#FED7AA") // Light orange text
@@ -258,20 +258,20 @@ extension AppTheme {
         name: "Sage Spa",
         isPreset: true,
         lightBackground: ThemeColor(hex: "#F7FAF7"), // Soft sage-tinted cream
-        lightPrimaryText: ThemeColor(hex: "#2D3748"), // Deep forest text
-        lightSecondaryText: ThemeColor(hex: "#4A5568"), // Muted sage text
-        lightAccent: ThemeColor(hex: "#68B0AB"), // Calming sage green accent
-        lightButtonBackground: ThemeColor(hex: "#5A8F8A"), // Deep sage button
+        lightPrimaryText: ThemeColor(hex: "#173A40"), // Deep forest text
+        lightSecondaryText: ThemeColor(hex: "#506766"), // Muted sage text
+        lightAccent: ThemeColor(hex: "#24635F"), // Calming sage green accent
+        lightButtonBackground: ThemeColor(hex: "#1D5453"), // Deep sage button
         lightButtonText: ThemeColor(hex: "#FFFFFF"), // White text
-        lightSecondaryButtonBackground: ThemeColor(hex: "#E8F4F1"), // Light sage button
+        lightSecondaryButtonBackground: ThemeColor(hex: "#DCEDE9"), // Light sage button
         lightSecondaryButtonText: ThemeColor(hex: "#2D5F5F"), // Dark sage text
-        darkBackground: ThemeColor(hex: "#1A1F1E"), // Deep forest
+        darkBackground: ThemeColor(hex: "#142325"), // Deep forest
         darkPrimaryText: ThemeColor(hex: "#F0F4F0"), // Soft sage white
         darkSecondaryText: ThemeColor(hex: "#A8B5B2"), // Light sage text
-        darkAccent: ThemeColor(hex: "#68B0AB"), // Calming sage green accent
-        darkButtonBackground: ThemeColor(hex: "#5A8F8A"), // Deep sage button
-        darkButtonText: ThemeColor(hex: "#FFFFFF"), // White text
-        darkSecondaryButtonBackground: ThemeColor(hex: "#2D5F5F"), // Dark sage button
+        darkAccent: ThemeColor(hex: "#97D6C9"), // Calming sage green accent
+        darkButtonBackground: ThemeColor(hex: "#97D6C9"), // Deep sage button
+        darkButtonText: ThemeColor(hex: "#103938"),
+        darkSecondaryButtonBackground: ThemeColor(hex: "#234344"), // Dark sage button
         darkSecondaryButtonText: ThemeColor(hex: "#C8D9D6") // Light sage text
     )
     

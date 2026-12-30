@@ -36,7 +36,8 @@ class IntentionsViewModel {
     private var repository: IntentionRepository
     private var themeRepository: ThemeRepository
     private let modelContext: ModelContext
-    private var referenceDate = Date()
+    private(set) var currentIntention: Intention?
+    private(set) var availableScopes: [IntentionScope]?
     
     var intentions: [Intention] = []
     var searchQuery: String = "" {
@@ -64,7 +65,10 @@ class IntentionsViewModel {
     
     /// Load intentions from repository based on current filters
     func loadIntentions() {
-        referenceDate = Date()
+        let all = repository.getAll()
+        let scopes = Set(all.map(\.scope))
+        availableScopes = scopes.count > 1 ? IntentionScope.allCases.filter(scopes.contains) : nil
+        currentIntention = repository.getCurrentDisplayIntention()
         // Reset selectedScope if it's no longer available (before applying filters)
         if let selectedScope, availableScopes?.contains(selectedScope) != true {
             self.selectedScope = nil
@@ -74,7 +78,7 @@ class IntentionsViewModel {
         if !searchQuery.isEmpty {
             intentions = repository.search(query: searchQuery)
         } else {
-            intentions = repository.getAll()
+            intentions = all
         }
         
         // Apply scope filter if selected
@@ -106,11 +110,6 @@ class IntentionsViewModel {
         return intentions
     }
     
-    /// Get the current active intention based on hierarchy (day > week > month)
-    var currentIntention: Intention? {
-        return repository.getCurrentDisplayIntention(at: referenceDate)
-    }
-    
     /// Get all intentions except the current one
     var pastAndFutureIntentions: [Intention] {
         guard let current = currentIntention else {
@@ -119,32 +118,33 @@ class IntentionsViewModel {
         return filteredIntentions.filter { $0.id != current.id }
     }
     
-    /// Get available scopes based on existing intentions
-    /// Returns nil if there are no intentions or only one scope type (filter not needed)
-    var availableScopes: [IntentionScope]? {
-        let allIntentions = repository.getAll()
-        guard !allIntentions.isEmpty else { return nil }
-        
-        let uniqueScopes = Set(allIntentions.map { $0.scope })
-        guard uniqueScopes.count > 1 else { return nil }
-        
-        // Return scopes sorted in order: day, week, month
-        let scopeOrder = IntentionScope.allCases
-        return scopeOrder.filter { uniqueScopes.contains($0) }
+    func nextAvailableDate(for scope: IntentionScope) -> Date {
+        repository.nextAvailableDate(for: scope)
     }
-    
+
+    /// Reveal a new item if a search or a scope filter would hide it.
+    private func revealAddedIntentions(_ added: [Intention]) {
+        if let selectedScope, added.contains(where: { $0.scope != selectedScope }) {
+            self.selectedScope = nil
+        }
+        if !searchQuery.isEmpty && added.contains(where: { !$0.text.localizedStandardContains(searchQuery) }) {
+            searchQuery = ""
+        }
+        loadIntentions()
+    }
+
     // MARK: - CRUD Operations
     
     func addIntention(_ intention: Intention) throws {
         try repository.create(intention)
-        loadIntentions()
+        revealAddedIntentions([intention])
         // Pass the newly created intention directly to avoid query timing issues
         syncWidgetData(currentIntention: intention)
     }
     
     func addIntentions(_ intentions: [Intention]) throws {
         try repository.create(intentions)
-        loadIntentions()
+        revealAddedIntentions(intentions)
         syncWidgetData()
     }
 

@@ -120,22 +120,6 @@ struct IntentionsListView: View {
         #endif
     }
     
-    private var emptyStateIconSize: CGFloat {
-        #if os(watchOS)
-        return 40
-        #else
-        return 64
-        #endif
-    }
-    
-    private var emptyStateInnerVStackSpacing: CGFloat {
-        #if os(watchOS)
-        return 8
-        #else
-        return 12
-        #endif
-    }
-    
     private var guideTopPadding: CGFloat { 8 }
 
     /// Check if search button should be shown (requires at least 3 intentions)
@@ -328,6 +312,10 @@ struct IntentionsListView: View {
                 }
             }
         }
+        .onChange(of: storedIntentions.map(\.id)) { _, ids in
+            // Search and scope changes can hide a row without deleting it.
+            navigationPath.removeAll { !ids.contains($0) }
+        }
         .onChange(of: storedIntentions.map(\.updatedAt)) {
             viewModel?.loadIntentions()
             WidgetDataService.shared.updateWidgetDataFromSwiftData(modelContext: modelContext)
@@ -345,11 +333,9 @@ struct IntentionsListView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             viewModel?.loadIntentions()
         }
-        #if os(macOS)
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             viewModel?.loadIntentions()
         }
-        #endif
         .onAppear {
             if viewModel == nil {
                 viewModel = IntentionsViewModel(modelContext: modelContext)
@@ -444,20 +430,15 @@ struct IntentionsListView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: emptyStateVStackSpacing) {
-                    AnimatedSparklesIcon(
-                        size: emptyStateIconSize,
-                        color: themeManager.accentColor(for: colorScheme).toSwiftUIColor()
-                    )
-                    .accessibilityHidden(true)
+                    Image(decorative: "StillwaterHorizon")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 200, height: 200)
+                        .clipShape(Circle())
 
-                    VStack(spacing: emptyStateInnerVStackSpacing) {
-                        Text("Set your first intention")
-                            .font(.title.weight(.light))
-                            .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                        Text("Create a daily, weekly, or monthly intention to get started")
-                            .font(.body)
-                            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                    }
+                    Text("Set your first intention")
+                        .font(.system(.title, design: .serif, weight: .medium))
+                        .foregroundStyle(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -497,13 +478,20 @@ struct IntentionsListView: View {
                 layout {
                     if let current = featuredIntention {
                         #if os(iOS) || os(macOS) || os(visionOS)
-                        StillwaterHomeFeature(intention: current, isCurrent: viewModel.currentIntention?.id == current.id) {
+                        StillwaterHomeFeature(intention: current, theme: viewModel.getTheme(for: current),
+                                              isCurrent: viewModel.currentIntention?.id == current.id) {
                             stillwaterPreview = current
                         }
+                        #if os(macOS)
+                        .contextMenu { focusAction(for: current) }
+                        #endif
                         #else
                         NavigationLink(value: current.id) {
-                            CurrentIntentionCard(intention: current, viewModel: viewModel, themeManager: themeManager)
-                        }.buttonStyle(.plain)
+                            IntentionCard(text: current.text, scope: current.scope, date: current.date,
+                                          theme: viewModel.getTheme(for: current), font: current.customFont,
+                                          quote: current.quote, suggested: current.aiGenerated, isLink: true)
+                        }
+                        .buttonStyle(.plain)
                         #endif
                     } else {
                         Color.clear.frame(height: 0).accessibilityHidden(true)
@@ -514,14 +502,13 @@ struct IntentionsListView: View {
                     Button {
                         showingGuide = true
                     } label: {
-                        Label("Need help? Learn how to create great intentions", systemImage: "lightbulb.fill")
+                        Label("Need inspiration?", systemImage: "lightbulb")
                             .font(.subheadline.weight(.medium))
                             .multilineTextAlignment(.leading)
                             .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
                             .padding(14)
                             .frame(maxWidth: .infinity)
-                            .background(themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.10),
-                                        in: RoundedRectangle(cornerRadius: 12))
+                            .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
@@ -561,12 +548,15 @@ struct IntentionsListView: View {
             Color.clear.frame(height: 0).accessibilityHidden(true)
         } else {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .center, spacing: 8) {
+                let header = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                header {
                     Text("Intentions")
-                        .font(.title3.weight(.light))
+                        .font(.system(.title2, design: .serif, weight: .medium))
                         .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                         .accessibilityAddTraits(.isHeader)
-                    Spacer()
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                     #if os(watchOS)
                     sortPicker
                     #else
@@ -579,6 +569,7 @@ struct IntentionsListView: View {
                     }
                     .fixedSize()
                     .accessibilityIdentifier("intention-sort")
+                    .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
                     #endif
                 }
 
@@ -701,107 +692,163 @@ struct IntentionsListView: View {
     #endif
 }
 
-struct CurrentIntentionCard: View {
-    @Environment(\.colorScheme) var colorScheme
-    @ScaledMetric(relativeTo: .title2) private var intentionTextSize = 28.0
-    let intention: Intention
-    let viewModel: IntentionsViewModel
-    @ObservedObject var themeManager: AppThemeManager
-    
-    private var theme: IntentionTheme? {
-        viewModel.getTheme(for: intention)
+/// Shared by the feed, detail screen and live editor preview.
+struct IntentionCard: View {
+    let text: String
+    let scope: IntentionScope
+    let date: Date
+    let theme: IntentionTheme?
+    let font: String?
+    var quote: String?
+    var suggested = false
+    var isLink = false
+    var isPreview = false
+    var featuredLabel: String?
+    var openFocus: (() -> Void)?
+    var editSchedule: (() -> Void)?
+    var readQuote: ((String) -> Void)?
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+
+    private var ink: Color {
+        if let theme, !theme.hasBackgroundImage { return theme.textColorValue }
+        return .white
     }
-    
-    private var scopeColor: Color {
-        switch intention.scope {
-        case .day: return themeManager.accentColor(for: colorScheme).toSwiftUIColor()
-        case .week: return themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.8)
-        case .month: return themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.6)
-        case .season: return themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.7)
-        case .year: return themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.65)
-        }
+
+    private var title: String {
+        scope.isCurrent(date) ? scope.currentTitle : scope.displayName
     }
-    
-    private var dateString: String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .long
-        formatter.timeStyle = .none
-        return formatter.string(from: intention.date)
-    }
-    
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(String(localized: "Current"))
-                    .font(.system(size: 12, weight: .semibold, design: .default))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(
-                        Capsule()
-                            .fill(scopeColor)
-                    )
-                
-                Spacer()
-                
-                if intention.aiGenerated {
-                    HStack(spacing: 4) {
-                        Image(systemName: "target")
-                        Text(String(localized: "AI"))
-                    }
-                    .font(.caption2.weight(.medium))
-                    .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(
-                        Capsule()
-                            .fill(themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.15))
-                    )
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                let period = Label(featuredLabel ?? title, systemImage: scope.stillwaterSymbol)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let editSchedule {
+                    Button(action: editSchedule) { period.frame(minHeight: 44) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Edit intention schedule")
+                } else {
+                    period
+                }
+                Spacer(minLength: 0)
+                if suggested {
+                    Image(systemName: "sparkles").accessibilityLabel("Suggested")
                 }
             }
-            
-            Text(intention.text)
-                .font(.system(size: intentionTextSize, weight: .light, design: FontOption.option(for: intention.customFont)?.design ?? .default))
-                .foregroundColor(theme?.textColorValue ?? themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                .lineSpacing(4)
-            
-            Text("\(intention.scope.displayName) • \(dateString)")
-                .font(.subheadline)
-                .foregroundColor(theme?.textColorValue.opacity(0.8) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-            
-            if let quote = intention.quote {
-                Divider()
-                    .background(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor().opacity(0.2))
-                
-                Text(quote)
-                    .font(.body.weight(.light))
-                    .italic()
-                    .foregroundColor(theme?.textColorValue.opacity(0.9) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                    .lineSpacing(4)
+            .padding(.trailing, isLink ? 44 : 0)
+            Spacer(minLength: isPreview ? 14 : 54)
+            let heading = Text(text)
+                .font(.system(isPreview ? .title2 : .largeTitle,
+                              design: FontOption.option(for: font)?.design ?? .serif, weight: .medium))
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let openFocus {
+                Button(action: openFocus) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        heading
+                        Label("Focus in Stillwater", systemImage: "water.waves").font(.footnote.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                #if os(watchOS)
+                .buttonStyle(.plain)
+                #else
+                .buttonStyle(StillwaterPressStyle())
+                #endif
+                .accessibilityIdentifier("intention-enter-focus")
+            } else {
+                heading
+            }
+            let dateLabel = Text(date, format: .dateTime.month(.wide).day().year()).font(.subheadline)
+            if let editSchedule {
+                Button(action: editSchedule) {
+                    Label { dateLabel } icon: { Image(systemName: "calendar") }
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Edit intention date")
+            } else {
+                HStack {
+                    dateLabel
+                    if isLink {
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.footnote.bold()).accessibilityHidden(true)
+                    }
+                }
+            }
+            if let quote, !quote.isEmpty {
+                Divider().overlay(ink.opacity(0.4))
+                let quoteLabel = Text(quote).italic().fixedSize(horizontal: false, vertical: true)
+                if let readQuote {
+                    Button { readQuote(quote) } label: {
+                        quoteLabel.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Read the quote")
+                } else {
+                    quoteLabel
+                }
+            }
+            if !isLink, !isPreview, let theme, theme.hasBackgroundImage,
+               let credit = theme.attributionText, !credit.isEmpty {
+                Group {
+                    if let rawURL = theme.attributionURL, let url = URL(string: rawURL) {
+                        Link(credit, destination: url).tint(.white)
+                    } else {
+                        Text(credit)
+                    }
+                }
+                .font(.footnote)
             }
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-            Group {
-                if let theme {
-                    CurrentIntentionGradient(
-                        shape: shape,
-                        colors: [theme.backgroundColorValue, theme.accentColorValue]
-                    )
-                } else {
-                    shape.fill(
-                        colorScheme == .dark
-                            ? themeManager.currentTheme.darkSecondaryButtonBackground.toSwiftUIColor().opacity(0.4)
-                            : Color.white.opacity(0.6)
-                    )
-                    .overlay {
-                        shape.strokeBorder(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor().opacity(0.1))
+        .multilineTextAlignment(.leading)
+        .foregroundStyle(ink)
+        .padding(isPreview || typeSize.isAccessibilitySize ? 18 : 24)
+        .frame(maxWidth: .infinity, minHeight: isPreview ? 156 : (isLink ? 252 : 320), alignment: .leading)
+        .background { backdrop }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(ink.opacity(0.12)))
+        .contentShape(shape)
+    }
+
+    @ViewBuilder private var backdrop: some View {
+        if let theme, !theme.hasBackgroundImage {
+            CurrentIntentionGradient(shape: shape, colors: [theme.backgroundColorValue, theme.accentColorValue])
+                .overlay(theme.backgroundColorValue.opacity(0.72))
+        } else {
+            ZStack {
+                StillwaterInk.shore
+                if let theme, let source = theme.backgroundImageURL, let url = URL(string: source) {
+                    GeometryReader { geometry in
+                        AsyncImage(url: url) { result in
+                            switch result {
+                            case .success(let image):
+                                image.resizable().scaledToFill()
+                            case .empty:
+                                ProgressView().tint(.white).accessibilityHidden(true)
+                            default:
+                                LinearGradient(colors: [theme.backgroundColorValue, theme.accentColorValue],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                            }
+                        }
+                        .frame(width: geometry.size.width, height: geometry.size.height)
                     }
+                    Color.black.opacity(0.52)
+                } else {
+                    StillwaterArtwork()
+                    LinearGradient(stops: [
+                        .init(color: .black.opacity(0.56), location: 0),
+                        .init(color: .clear, location: 0.27),
+                        .init(color: StillwaterInk.shore.opacity(0.72), location: 0.60),
+                        .init(color: StillwaterInk.shore.opacity(0.94), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
                 }
             }
-            .shadow(color: .black.opacity(0.07), radius: 8, y: 3)
         }
     }
 }

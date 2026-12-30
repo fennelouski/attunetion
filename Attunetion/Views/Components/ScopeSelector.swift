@@ -30,46 +30,6 @@ struct ScopeSelector: View {
         #endif
     }
     
-    private var buttonFontSize: CGFloat {
-        #if os(watchOS)
-        return 12
-        #else
-        return 14
-        #endif
-    }
-    
-    private var buttonHorizontalPadding: CGFloat {
-        #if os(watchOS)
-        return 12
-        #else
-        return 18
-        #endif
-    }
-    
-    private var buttonVerticalPadding: CGFloat {
-        #if os(watchOS)
-        return 8
-        #else
-        return 10
-        #endif
-    }
-    
-    private var buttonCornerRadius: CGFloat {
-        #if os(watchOS)
-        return 8
-        #else
-        return 10
-        #endif
-    }
-    
-    private var fontDesign: Font.Design {
-        #if os(watchOS)
-        return .rounded
-        #else
-        return .default
-        #endif
-    }
-    
     var body: some View {
         HStack(spacing: buttonSpacing) {
             // "All" button
@@ -99,7 +59,7 @@ struct ScopeSelector: View {
         #if os(macOS)
         Button(action: action) {
             Text(label)
-                .font(.system(size: buttonFontSize, weight: isSelected ? .semibold : .regular, design: fontDesign))
+                .font(.subheadline.weight(isSelected ? .semibold : .regular))
         }
         .buttonStyle(MacPrimaryButtonStyle(
             background: isSelected ? tintColor : textColor.opacity(0.10),
@@ -107,28 +67,18 @@ struct ScopeSelector: View {
         ))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         #else
-        if isSelected {
-            Button(action: action) {
-                Text(label)
-                    .font(.system(size: buttonFontSize, weight: .semibold, design: fontDesign))
-                    .frame(maxWidth: .infinity)
-            }
-            .accessibilityAddTraits(.isSelected)
-            .buttonStyle(.borderedProminent)
-            .controlSize(.regular)
-            .tint(tintColor)
-            .foregroundColor(textColor)
-        } else {
-            Button(action: action) {
-                Text(label)
-                    .font(.system(size: buttonFontSize, weight: .regular, design: fontDesign))
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.regular)
-            .tint(tintColor)
-            .foregroundColor(textColor)
+        Button(action: action) {
+            Text(label)
+                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                .foregroundStyle(textColor)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .background(isSelected ? tintColor : textColor.opacity(0.06), in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         #endif
     }
 }

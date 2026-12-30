@@ -47,6 +47,9 @@ struct NotificationSettingsView: View {
     @State private var authorizationStatus: UNAuthorizationStatus = .notDetermined
     @State private var isRequestingPermission = false
     @State private var showPermissionAlert = false
+    @State private var preferenceError: String?
+    @State private var lastSaved: NotificationSettings?
+    @Environment(\.scenePhase) private var scenePhase
     
     private var preferences: UserPreferences? {
         preferencesQuery.first
@@ -64,7 +67,7 @@ struct NotificationSettingsView: View {
                 // Permission Section
                 permissionSection
                 
-                // Frequency Slider Section
+                // Frequency
                 frequencySection
                 
                 // Notification Types Section
@@ -78,8 +81,7 @@ struct NotificationSettingsView: View {
                 // Quiet Hours Section
                 quietHoursSection
                 
-                // Test Section
-                testSection
+                if authorizationStatus == .authorized { testSection }
             }
             .scrollContentBackground(.hidden)
             .frame(maxWidth: 740)
@@ -90,48 +92,23 @@ struct NotificationSettingsView: View {
         #endif
         .onAppear {
             loadSettings()
+            lastSaved = draft
             Task {
                 await checkAuthorizationStatus()
             }
         }
-        .onChange(of: frequency) { _, _ in
-            saveAndReschedule()
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await checkAuthorizationStatus() } }
         }
-        .onChange(of: reminderToAddEnabled) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: reminderOfIntentionEnabled) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: encouragementEnabled) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: timeOfDayEnabled) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: morningTime) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: eveningTime) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: blackoutEnabled) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: blackoutStartHour) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: blackoutStartMinute) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: blackoutEndHour) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: blackoutEndMinute) { _, _ in
-            saveAndReschedule()
-        }
-        .onChange(of: blackoutDays) { _, _ in
-            saveAndReschedule()
+        .alert("Could Not Save Preference", isPresented: Binding(
+            get: { preferenceError != nil }, set: { if !$0 { preferenceError = nil } }
+        )) {
+            Button("OK", role: .cancel) { preferenceError = nil }
+        } message: { Text(preferenceError ?? "") }
+        .onChange(of: draft) { _, settings in
+            // Loading existing values is not a request to replace scheduled reminders.
+            guard lastSaved != nil, lastSaved != settings else { return }
+            saveAndReschedule(settings)
         }
         .alert("Enable Notifications", isPresented: $showPermissionAlert) {
             Button("Open Settings") {
@@ -148,14 +125,7 @@ struct NotificationSettingsView: View {
     private var permissionSection: some View {
         Section {
             HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Notifications")
-                        .font(.system(size: 17, weight: .semibold, design: .default))
-                        .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                    Text(permissionStatusText)
-                        .font(.system(size: 13, weight: .regular, design: .default))
-                        .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                }
+                Text("Notifications").font(.headline)
                 Spacer()
                 statusBadge
             }
@@ -168,66 +138,25 @@ struct NotificationSettingsView: View {
                 }
                 .disabled(isRequestingPermission)
             }
-        } header: {
-            ThemedSectionHeader(text: "Notifications", themeManager: themeManager)
-        } footer: {
-            if authorizationStatus != .authorized {
-                ThemedSectionFooter(text: "We'll only send you reminders you choose. You can change these settings anytime.", themeManager: themeManager)
-            }
         }
     }
-    
+
     private var frequencySection: some View {
         Section {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("How often?")
-                        .font(.system(size: 17, weight: .semibold, design: .default))
-                        .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                    Spacer()
-                    Text(frequency.displayName)
-                        .font(.system(size: 15, weight: .regular, design: .default))
-                        .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                }
-                
-                VStack(spacing: 8) {
-                    Slider(
-                        value: Binding(
-                            get: { Double(frequency.rawValue) },
-                            set: { frequency = NotificationFrequency(rawValue: Int($0)) ?? .daily }
-                        ),
-                        in: 0...6,
-                        step: 1
-                    )
-                    .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                    .accessibilityLabel("Reminder frequency")
-                    .accessibilityValue(frequency.displayName)
-                    
-                    Text(frequency.description)
-                        .font(.system(size: 12, weight: .regular, design: .default))
-                        .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            Picker("How often?", selection: $frequency) {
+                ForEach(NotificationFrequency.allCases, id: \.self) { option in
+                    Text(option.displayName).tag(option)
                 }
             }
-            .padding(.vertical, 4)
-        } header: {
-            ThemedSectionHeader(text: "Reminder Frequency", themeManager: themeManager)
-        } footer: {
-            ThemedSectionFooter(text: "Choose how often you'd like to be reminded. You can always adjust this later.", themeManager: themeManager)
+            .accessibilityLabel("Reminder frequency")
         }
     }
-    
+
     private var notificationTypesSection: some View {
         Section {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("What would you like reminders for?")
-                    .font(.system(size: 17, weight: .semibold, design: .default))
-                    .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                    .padding(.bottom, 4)
-                
+            VStack(alignment: .leading, spacing: 12) {
                 NotificationTypeToggle(
                     title: NotificationType.reminderToAdd.displayName,
-                    description: NotificationType.reminderToAdd.description,
                     isEnabled: $reminderToAddEnabled,
                     icon: "bell.fill",
                     themeManager: themeManager
@@ -235,7 +164,6 @@ struct NotificationSettingsView: View {
                 
                 NotificationTypeToggle(
                     title: NotificationType.reminderOfIntention.displayName,
-                    description: NotificationType.reminderOfIntention.description,
                     isEnabled: $reminderOfIntentionEnabled,
                     icon: "eye.fill",
                     themeManager: themeManager
@@ -243,7 +171,6 @@ struct NotificationSettingsView: View {
                 
                 NotificationTypeToggle(
                     title: NotificationType.encouragement.displayName,
-                    description: NotificationType.encouragement.description,
                     isEnabled: $encouragementEnabled,
                     icon: "heart.fill",
                     themeManager: themeManager
@@ -251,7 +178,6 @@ struct NotificationSettingsView: View {
                 
                 NotificationTypeToggle(
                     title: NotificationType.timeOfDay.displayName,
-                    description: NotificationType.timeOfDay.description,
                     isEnabled: $timeOfDayEnabled,
                     icon: "clock.fill",
                     themeManager: themeManager
@@ -260,51 +186,21 @@ struct NotificationSettingsView: View {
             .padding(.vertical, 4)
         } header: {
             ThemedSectionHeader(text: "Reminder Types", themeManager: themeManager)
-        } footer: {
-            ThemedSectionFooter(text: "Select the types of reminders that would be helpful for you.", themeManager: themeManager)
         }
     }
-    
+
     private var timeSettingsSection: some View {
-        Section {
-            if frequency == .twiceDaily || timeOfDayEnabled {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("When would you like reminders?")
-                        .font(.system(size: 17, weight: .semibold, design: .default))
-                        .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                    
-                    if frequency == .twiceDaily || timeOfDayEnabled {
-                        DatePicker(
-                            "Morning",
-                            selection: $morningTime,
-                            displayedComponents: .hourAndMinute
-                        )
-                        .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                        
-                        DatePicker(
-                            "Evening",
-                            selection: $eveningTime,
-                            displayedComponents: .hourAndMinute
-                        )
-                        .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                    } else {
-                        DatePicker(
-                            "Preferred time",
-                            selection: $morningTime,
-                            displayedComponents: .hourAndMinute
-                        )
-                        .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                    }
-                }
-                .padding(.vertical, 4)
+        Section("Timing") {
+            if frequency == .twiceDaily {
+                DatePicker("Morning", selection: $morningTime, displayedComponents: .hourAndMinute)
+                DatePicker("Evening", selection: $eveningTime, displayedComponents: .hourAndMinute)
+            } else {
+                DatePicker("Preferred time", selection: $morningTime, displayedComponents: .hourAndMinute)
             }
-        } header: {
-            ThemedSectionHeader(text: "Timing", themeManager: themeManager)
-        } footer: {
-            ThemedSectionFooter(text: "Choose times that work best for you. We'll respect your quiet hours.", themeManager: themeManager)
         }
+        .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
     }
-    
+
     private var quietHoursSection: some View {
         Section {
             Toggle("Quiet hours", isOn: $blackoutEnabled)
@@ -383,8 +279,6 @@ struct NotificationSettingsView: View {
             }
         } header: {
             ThemedSectionHeader(text: "Quiet Hours", themeManager: themeManager)
-        } footer: {
-            ThemedSectionFooter(text: "Set times and days when you don't want to receive reminders.", themeManager: themeManager)
         }
     }
     
@@ -400,8 +294,6 @@ struct NotificationSettingsView: View {
             }
         } header: {
             ThemedSectionHeader(text: "Testing", themeManager: themeManager)
-        } footer: {
-            ThemedSectionFooter(text: "Try it out! You'll receive a test reminder in a few seconds.", themeManager: themeManager)
         }
     }
     
@@ -413,32 +305,19 @@ struct NotificationSettingsView: View {
         case .authorized:
             Label("Enabled", systemImage: "checkmark.circle.fill")
                 .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                .font(.system(size: 12, weight: .medium, design: .default))
+                .font(.subheadline.weight(.medium))
         case .denied:
             Label("Disabled", systemImage: "xmark.circle.fill")
                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                .font(.system(size: 12, weight: .medium, design: .default))
+                .font(.subheadline.weight(.medium))
         case .notDetermined:
             Label("Not Set", systemImage: "questionmark.circle.fill")
                 .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor().opacity(0.7))
-                .font(.system(size: 12, weight: .medium, design: .default))
+                .font(.subheadline.weight(.medium))
         default:
             Label("Unknown", systemImage: "questionmark.circle")
                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                .font(.system(size: 12, weight: .medium, design: .default))
-        }
-    }
-    
-    private var permissionStatusText: String {
-        switch authorizationStatus {
-        case .authorized:
-            return String(localized: "You'll receive reminders based on your settings")
-        case .denied:
-            return String(localized: "Notifications are disabled in Settings")
-        case .notDetermined:
-            return String(localized: "Enable notifications to get reminders")
-        default:
-            return String(localized: "Notification status unknown")
+                .font(.subheadline.weight(.medium))
         }
     }
     
@@ -471,7 +350,7 @@ struct NotificationSettingsView: View {
         blackoutDays = settings.blackoutDays
     }
     
-    private func saveAndReschedule() {
+    private var draft: NotificationSettings {
         var enabledTypes: Set<NotificationType> = []
         if reminderToAddEnabled { enabledTypes.insert(.reminderToAdd) }
         if reminderOfIntentionEnabled { enabledTypes.insert(.reminderOfIntention) }
@@ -485,20 +364,24 @@ struct NotificationSettingsView: View {
             endMinute: blackoutEndMinute
         )
         
-        let settings = NotificationSettings(
-            frequency: frequency,
-            enabledTypes: enabledTypes,
-            morningTime: (frequency == .twiceDaily || timeOfDayEnabled) ? morningTime : nil,
-            eveningTime: (frequency == .twiceDaily || timeOfDayEnabled) ? eveningTime : nil,
-            blackoutEnabled: blackoutEnabled,
-            blackoutTime: blackoutTime,
-            blackoutDays: blackoutDays
-        )
-        
+        var settings = preferences?.notificationSettings ?? NotificationSettings()
+        settings.frequency = frequency
+        settings.enabledTypes = enabledTypes
+        settings.morningTime = (frequency == .twiceDaily || timeOfDayEnabled) ? morningTime : nil
+        settings.eveningTime = frequency == .twiceDaily ? eveningTime : nil
+        settings.blackoutEnabled = blackoutEnabled
+        settings.blackoutTime = blackoutTime
+        settings.blackoutDays = blackoutDays
+        return settings
+    }
+
+    private func saveAndReschedule(_ settings: NotificationSettings) {
         do {
             try preferencesRepository.updateNotificationSettings(settings)
+            lastSaved = settings
         } catch {
-            print("Failed to save notification settings: \(error)")
+            preferenceError = error.localizedDescription
+            return
         }
         
         // Reschedule notifications
@@ -558,7 +441,6 @@ struct NotificationSettingsView: View {
 struct NotificationTypeToggle: View {
     @Environment(\.colorScheme) var colorScheme
     let title: String
-    let description: String
     @Binding var isEnabled: Bool
     let icon: String
     @ObservedObject var themeManager: AppThemeManager
@@ -566,14 +448,9 @@ struct NotificationTypeToggle: View {
     var body: some View {
         Toggle(isOn: $isEnabled) {
             Label {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.body.weight(.medium))
-                        .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                    Text(description)
-                        .font(.footnote)
-                        .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                }
+                Text(title)
+                    .font(.body.weight(.medium))
+                    .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
             } icon: {
                 Image(systemName: icon)
                     .foregroundColor(

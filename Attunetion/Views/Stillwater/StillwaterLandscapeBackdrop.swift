@@ -1,6 +1,27 @@
-#if os(visionOS) || os(macOS) || os(iOS)
 import SwiftUI
 
+/// A bounded crop keeps the moon in view even on narrow cards.
+struct StillwaterArtwork: View {
+    var body: some View {
+        GeometryReader { geometry in
+            // The moon sits at 73.5% of the 2021 x 778 composition.
+            let size = geometry.size
+            let width = max(size.width, size.height * 2021 / 778)
+            let crop = min(width - size.width, width * 0.735 - size.width * 0.63)
+            Image(decorative: "StillwaterLandscape")
+                .resizable()
+                .scaledToFill()
+                .frame(width: width, height: size.height)
+                .offset(x: (width - size.width) / 2 - crop)
+                .frame(width: size.width, height: size.height)
+                .clipped()
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
+#if os(visionOS) || os(macOS) || os(iOS)
 struct StillwaterLandscapeBackdrop: View {
     var body: some View {
         GeometryReader { geometry in
@@ -28,6 +49,8 @@ struct StillwaterLandscapeBackdrop: View {
     }
 }
 
+#endif
+
 enum StillwaterInk {
     static let shore = Color(red: 0.038, green: 0.104, blue: 0.113)
     static let paper = Color(red: 0.979, green: 0.965, blue: 0.913)
@@ -36,6 +59,16 @@ enum StillwaterInk {
 }
 
 extension IntentionScope {
+    var currentTitle: String {
+        switch self {
+        case .day: String(localized: "Today")
+        case .week: String(localized: "This Week")
+        case .month: String(localized: "This Month")
+        case .season: String(localized: "This Season")
+        case .year: String(localized: "This Year")
+        }
+    }
+
     var stillwaterSymbol: String {
         switch self {
         case .day: "sun.max"
@@ -46,4 +79,3 @@ extension IntentionScope {
         }
     }
 }
-#endif

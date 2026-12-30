@@ -68,7 +68,7 @@ class WidgetDataService {
     static let shared = WidgetDataService()
     
     private var appGroupIdentifier: String {
-        #if DEBUG && os(visionOS)
+        #if DEBUG && (targetEnvironment(simulator) || os(macOS))
         if let string = ProcessInfo.processInfo.environment["ATTUNETION_TEST_STORE"], let id = UUID(uuidString: string) {
             return "attunetion.widget.test." + id.uuidString
         }

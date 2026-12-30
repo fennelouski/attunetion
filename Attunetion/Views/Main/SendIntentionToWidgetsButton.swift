@@ -61,6 +61,7 @@ struct SendIntentionToWidgetsButton: View {
                     }
                 }
                 .disabled(sending)
+                .accessibilityIdentifier("send-intention-to-widgets")
                 .accessibilityHint("Updates Attunetion widgets on this device.")
             }
             if result == .failed {

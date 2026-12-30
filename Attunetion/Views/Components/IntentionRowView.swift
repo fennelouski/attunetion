@@ -22,136 +22,70 @@ struct IntentionRowView: View {
         self.intentionTheme = intentionTheme
     }
 
-    private var scopeColor: Color {
-        if let theme = intentionTheme {
-            return theme.accentColorValue
-        }
-        return themeManager.accentColor(for: colorScheme).toSwiftUIColor()
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var ink: Color {
+        themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor()
     }
 
-    private var primaryTextColor: Color {
-        intentionTheme?.textColorValue ?? themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor()
+    private var accent: Color {
+        themeManager.accentColor(for: colorScheme).toSwiftUIColor()
     }
 
-    private var secondaryTextColor: Color {
-        intentionTheme?.textColorValue.opacity(0.8) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor()
+    private var period: String {
+        intention.scope.isCurrent(intention.date) ? intention.scope.currentTitle : intention.scope.displayName
     }
 
-    private var rowBackgroundColor: Color {
-        if let theme = intentionTheme {
-            return theme.backgroundColorValue.opacity(0.3)
-        }
-        return colorScheme == .dark
-            ? themeManager.currentTheme.darkSecondaryButtonBackground.toSwiftUIColor().opacity(0.3)
-            : Color.white.opacity(0.5)
-    }
-
-    private var strokeColor: Color {
-        (intentionTheme?.textColorValue ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor()).opacity(0.1)
-    }
-
-    private var accentColor: Color {
-        intentionTheme?.accentColorValue ?? themeManager.accentColor(for: colorScheme).toSwiftUIColor()
-    }
-
-    private var dateString: String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .none
-        return formatter.string(from: intention.date)
-    }
-
-    /// Determines if this intention is currently active (today, this week, or this month)
-    private var isActiveIntention: Bool {
-        intention.scope.isCurrent(intention.date)
-    }
-    
     var body: some View {
-        HStack(spacing: 16) {
-            // Scope badge with optional orbital animation overlay
-            ZStack {
-                Text(intention.scope.displayName)
-                    .font(.system(size: 11, weight: .semibold, design: .default))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(
-                        Capsule()
-                            .fill(scopeColor.opacity(0.8))
-                    )
-
-                // Show orbital animation for active intentions
-                if isActiveIntention {
-                    let orbitSize: CGFloat = 44
-                    let animation: AnyView = {
-                        switch intention.scope {
-                        case .day:
-                            return AnyView(FastOrbitalBeadAnimation(size: orbitSize, color: scopeColor))
-                        case .week:
-                            return AnyView(WeeklyOrbitalBeadAnimation(size: orbitSize, color: scopeColor))
-                        case .month, .season, .year:
-                            return AnyView(SlowOrbitalBeadAnimation(size: orbitSize, color: scopeColor))
-                        }
-                    }()
-
-                    animation
-                }
+        HStack(spacing: 14) {
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: intention.scope.stillwaterSymbol)
+                    .font(.title3)
+                    .foregroundStyle(accent)
+                    .frame(width: 44, height: 44)
+                    .background(accent.opacity(0.10), in: Circle())
+                    .accessibilityHidden(true)
             }
-            .frame(width: 70, height: 44)
-
-            // Intention text
             VStack(alignment: .leading, spacing: 6) {
                 Text(intention.text)
-                    .font(.system(.body, design: FontOption.option(for: intention.customFont)?.design ?? .default))
-                    .lineLimit(nil)
-                    .foregroundColor(primaryTextColor)
-                    .lineSpacing(2)
+                    .font(.system(.body, design: FontOption.option(for: intention.customFont)?.design ?? .default,
+                                  weight: .medium))
+                    .foregroundStyle(ink)
                     .fixedSize(horizontal: false, vertical: true)
-
-                Text(dateString)
-                    .font(.footnote)
-                    .foregroundColor(secondaryTextColor)
+                HStack(spacing: 6) {
+                    if let intentionTheme {
+                        Circle()
+                            .fill(intentionTheme.backgroundColorValue)
+                            .overlay(Circle().strokeBorder(intentionTheme.accentColorValue, lineWidth: 2))
+                            .frame(width: 13, height: 13)
+                            .accessibilityLabel(intentionTheme.name)
+                    }
+                    Text("\(period) · \(intention.date.formatted(date: .abbreviated, time: .omitted))")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.subheadline)
+                .foregroundStyle(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
             }
-
-            Spacer()
-
-            // AI badge if applicable
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
             if intention.aiGenerated {
-                Image(systemName: "target")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(accentColor)
+                Image(systemName: "sparkles").foregroundStyle(accent).accessibilityLabel("Suggested")
             }
-
-            // Chevron
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor((intentionTheme?.textColorValue ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor()).opacity(0.5))
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(ink.opacity(0.6))
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
-        .background(
-            Group {
-                if style == .cards {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(
-                            rowBackgroundColor
-                        )
-                }
+        .padding(.vertical, 16)
+        .padding(.horizontal, style == .cards ? 16 : 0)
+        .background {
+            if style == .cards {
+                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                shape.fill(colorScheme == .dark ? Color.white.opacity(0.055) : Color.white.opacity(0.88))
+                    .overlay(shape.strokeBorder(ink.opacity(0.09)))
             }
-        )
-        .overlay(
-            Group {
-                if style == .cards {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(
-                            strokeColor,
-                            lineWidth: 1
-                        )
-                }
-            }
-        )
+        }
+        .contentShape(.rect)
     }
 }
 

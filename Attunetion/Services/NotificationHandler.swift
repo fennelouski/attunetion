@@ -82,8 +82,11 @@ class NotificationHandler: NSObject, UNUserNotificationCenterDelegate {
             break
             
         case UNNotificationDefaultActionIdentifier:
-            // Persist until the root view consumes it, including on a cold launch.
-            UserDefaults.standard.set(true, forKey: "openNewIntentionFromNotification")
+            // General reminders, tests and confirmations should open the app without
+            // presenting an unrelated empty editor.
+            if ["DAILY_INTENTION", "WEEKLY_INTENTION", "MONTHLY_INTENTION"].contains(categoryIdentifier) {
+                UserDefaults.standard.set(true, forKey: "openNewIntentionFromNotification")
+            }
             
         default:
             break
@@ -142,8 +145,8 @@ class NotificationHandler: NSObject, UNUserNotificationCenterDelegate {
     /// Show confirmation notification after creating intention
     private func showConfirmationNotification(scope: IntentionScope) async {
         let content = UNMutableNotificationContent()
-        content.title = "Intention Set!"
-        content.body = "Your \(scope.rawValue) intention has been saved."
+        content.title = String(localized: "Saved")
+        content.body = scope.displayName
         content.sound = .default
         
         let request = UNNotificationRequest(
@@ -158,8 +161,8 @@ class NotificationHandler: NSObject, UNUserNotificationCenterDelegate {
     /// Show error notification if intention creation failed
     private func showErrorNotification() async {
         let content = UNMutableNotificationContent()
-        content.title = "Error"
-        content.body = "Failed to save your intention. Please try again in the app."
+        content.title = String(localized: "Could Not Save Intention")
+        content.body = String(localized: "Please try again.")
         content.sound = .default
         
         let request = UNNotificationRequest(

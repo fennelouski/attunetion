@@ -31,6 +31,8 @@ struct IntentionGuideView: View {
     @State private var defaultFont: String?
     
     @State private var currentStep = 0
+    @State private var planDates: [IntentionScope: Date] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var monthlyIntention: String = ""
     @State private var weeklyIntention: String = ""
     @State private var dailyIntention: String = ""
@@ -109,42 +111,17 @@ struct IntentionGuideView: View {
     
     private var steps: [GuideStep] {
         [
-            GuideStep(
-                title: String(localized: "What Makes a Good Intention?"),
-                description: String(localized: "Intentions are personal commitments that guide your actions. They work best when they're:\n\n  • Specific and actionable\n  • Positive and meaningful to you\n  • Realistic for the timeframe\n  • Focused on what you can control"),
-                icon: "lightbulb.fill",
-                showExamples: true
-            ),
-            GuideStep(
-                title: String(localized: "Set Your Monthly Intention"),
-                description: String(localized: "Think big picture. What do you want to focus on this month? This is your overarching theme that guides your weekly and daily intentions."),
-                icon: "calendar",
-                scope: .month,
-                placeholder: String(localized: "e.g., Build healthier habits")
-            ),
-            GuideStep(
-                title: String(localized: "Set Your Weekly Intention"),
-                description: String(localized: "Break down your monthly intention into weekly focus. What will you prioritize this week?"),
-                icon: "calendar.badge.clock",
-                scope: .week,
-                placeholder: String(localized: "e.g., Move my body regularly")
-            ),
-            GuideStep(
-                title: String(localized: "Set Your Daily Intention"),
-                description: String(localized: "Make it present and meaningful today. What will you focus on today?"),
-                icon: "sun.max.fill",
-                scope: .day,
-                placeholder: String(localized: "e.g., Move my body")
-            ),
-            GuideStep(
-                title: String(localized: "You're All Set!"),
-                description: String(localized: "Your intentions are ready to save. After saving, they will appear on your home screen, where you can edit them anytime."),
-                icon: "checkmark.circle.fill",
-                isComplete: true
-            )
+            GuideStep(title: String(localized: "What Makes a Good Intention?"), icon: "lightbulb", showExamples: true),
+            GuideStep(title: String(localized: "Set Your Monthly Intention"), icon: "calendar", scope: .month,
+                      placeholder: String(localized: "e.g., Build healthier habits")),
+            GuideStep(title: String(localized: "Set Your Weekly Intention"), icon: "calendar.badge.clock", scope: .week,
+                      placeholder: String(localized: "e.g., Move my body regularly")),
+            GuideStep(title: String(localized: "Set Your Daily Intention"), icon: "sun.max.fill", scope: .day,
+                      placeholder: String(localized: "e.g., Move my body")),
+            GuideStep(title: String(localized: "Preview"), icon: "list.bullet")
         ]
     }
-    
+
     private var currentGuideStep: GuideStep {
         steps[currentStep]
     }
@@ -234,19 +211,18 @@ struct IntentionGuideView: View {
                                 }
                                 
                                 Text(currentGuideStep.title)
-                                    .font(.title2.weight(.light))
+                                    .font(.system(.title2, design: .serif, weight: .medium))
                                     .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                                     .multilineTextAlignment(.center)
                                     .fixedSize(horizontal: false, vertical: true)
                                 
-                                Text(currentGuideStep.description)
-                                    .font(.subheadline)
-                                    .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                                    .multilineTextAlignment(.center)
-                                    .lineSpacing(4)
-                                    .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 16 : 32)
+                                if let scope = currentGuideStep.scope, let date = planDates[scope] {
+                                    Text(scope == .day ? date.formatted(date: .long, time: .omitted) : scope.dateRangeLabel(for: date))
+                                        .font(.subheadline)
+                                        .foregroundStyle(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
+                                }
                             }
-                            .padding(.top, 40)
+                            .padding(.top, 20)
                             
                             // Examples (for step 0)
                             if currentStep == 0 && currentGuideStep.showExamples {
@@ -275,9 +251,11 @@ struct IntentionGuideView: View {
                             // Intention input (for steps 1-3)
                             if let scope = currentGuideStep.scope, currentStep >= 1 && currentStep <= 3 {
                                 VStack(spacing: 16) {
+                                    let prompt = currentGuideStep.placeholder ?? String(localized: "Enter your intention...")
                                     TextField(
-                                        currentGuideStep.placeholder ?? String(localized: "Enter your intention..."),
+                                        prompt,
                                         text: bindingForScope(scope),
+                                        prompt: Text(prompt).foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor()),
                                         axis: .vertical
                                     )
                                     #if !os(watchOS)
@@ -309,15 +287,11 @@ struct IntentionGuideView: View {
                                     QuickIdeasSection(
                                         themeManager: themeManager,
                                         colorScheme: colorScheme,
-                                        scope: scope,
                                         pageIndex: Binding(
                                             get: { quickIdeasPageIndex[scope] ?? 0 },
                                             set: { quickIdeasPageIndex[scope] = $0 }
                                         ),
-                                        pages: Binding(
-                                            get: { quickIdeasPages[scope] ?? [] },
-                                            set: { quickIdeasPages[scope] = $0 }
-                                        ),
+                                        pages: quickIdeasPages[scope] ?? [],
                                         onSelect: { suggestion in
                                             generatedScopes.remove(scope)
                                             setTextForScope(scope, suggestion)
@@ -333,6 +307,7 @@ struct IntentionGuideView: View {
                             // Completion summary (for step 4)
                             if currentStep == 4 {
                                 CompletionStepContent(
+                                    planDates: planDates,
                                     monthlyIntention: monthlyIntention,
                                     weeklyIntention: weeklyIntention,
                                     dailyIntention: dailyIntention,
@@ -358,12 +333,16 @@ struct IntentionGuideView: View {
                                         Label(String(localized: "Quick ideas"), systemImage: "leaf")
                                     }
                                     #endif
-                                    Text(IntentionScope.season.dateRangeLabel(for: Date()))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                    Text(IntentionScope.season.dateRangeLabel(for: planDates[.season] ?? .now))
+                                        .font(.caption).foregroundStyle(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                                     TextField("This year", text: $yearlyIntention, axis: .vertical)
                                         #if !os(watchOS)
                                         .textFieldStyle(.roundedBorder)
                                         #endif
+                                    if let date = planDates[.year], !IntentionScope.year.isCurrent(date) {
+                                        Text(IntentionScope.year.dateRangeLabel(for: date))
+                                            .font(.caption).foregroundStyle(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
+                                    }
                                 }
                                 .padding(.horizontal, 40)
                             }
@@ -541,6 +520,7 @@ struct IntentionGuideView: View {
                 )
             }
             .task(id: currentStep) {
+                guard !reduceMotion else { return }
                 if currentStep == 0 {
                     // Animate lightbulb icons with pulse animation
                     // Pulse twice (takes ~1.6 seconds at 0.8 speed), then pause, then change icon
@@ -596,6 +576,12 @@ struct IntentionGuideView: View {
                 }
             }
             .onAppear {
+                // Keep the displayed dates stable through preview and save.
+                if planDates.isEmpty {
+                    for scope in IntentionScope.allCases {
+                        planDates[scope] = viewModel.nextAvailableDate(for: scope)
+                    }
+                }
                 // Initialize quick ideas pages
                 if quickIdeasPages.isEmpty {
                     initializeQuickIdeasPages()
@@ -644,8 +630,6 @@ struct IntentionGuideView: View {
     }
 
     private func createAllIntentions() {
-        let calendar = Calendar.current
-        let today = Date()
         let entries: [(String, IntentionScope)] = [
             (selectedIntentionPack?.monthly ?? monthlyIntention, .month),
             (selectedIntentionPack?.weekly ?? weeklyIntention, .week),
@@ -657,12 +641,12 @@ struct IntentionGuideView: View {
             let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return nil }
             return Intention(text: text, scope: scope,
-                             date: scope.interval(containing: today, calendar: calendar)?.start ?? today,
+                             date: planDates[scope] ?? .now,
                              themeId: defaultThemeId, customFont: defaultFont,
                              aiGenerated: selectedIntentionPack == nil && generatedScopes.contains(scope))
         }
         guard !intentions.isEmpty else {
-            saveError = "Enter at least one intention before saving."
+            saveError = String(localized: "Enter your intention")
             return
         }
         do {
@@ -875,50 +859,23 @@ struct IntentionGuideView: View {
     }
     
     private func initializeQuickIdeasPages() {
-        let allSuggestions = [
-            IntentionScope.month: suggestionsForScope(.month),
-            IntentionScope.week: suggestionsForScope(.week),
-            IntentionScope.day: suggestionsForScope(.day)
-        ]
-        
-        // Create 10 pages of 5 suggestions each for each scope
-        var pagesDict: [IntentionScope: [[String]]] = [:]
-        
+        // Keep every idea available, three at a time, without repeating the first page.
         for scope in [IntentionScope.month, .week, .day] {
-            let suggestions = allSuggestions[scope] ?? []
-            var scopePages: [[String]] = []
-            
-            for i in 0..<10 {
-                let startIndex = i * 5
-                let endIndex = min(startIndex + 5, suggestions.count)
-                if startIndex < suggestions.count {
-                    scopePages.append(Array(suggestions[startIndex..<endIndex]))
-                } else {
-                    // Wrap around if we run out
-                    let wrapped = Array(suggestions.prefix(5))
-                    scopePages.append(wrapped)
-                }
+            let suggestions = suggestionsForScope(scope).shuffled()
+            quickIdeasPages[scope] = stride(from: 0, to: suggestions.count, by: 3).map { start in
+                Array(suggestions[start...].prefix(3))
             }
-            
-            // Shuffle pages for randomization
-            scopePages.shuffle()
-            pagesDict[scope] = scopePages
-            // Randomize starting page for this scope
-            quickIdeasPageIndex[scope] = Int.random(in: 0..<10)
+            quickIdeasPageIndex[scope] = 0
         }
-        
-        quickIdeasPages = pagesDict
     }
 }
 
 struct GuideStep {
     let title: String
-    let description: String
     let icon: String
     var scope: IntentionScope? = nil
     var placeholder: String? = nil
     var showExamples: Bool = false
-    var isComplete: Bool = false
 }
 
 struct AnimatedWeeklyIcon: View {
@@ -1142,177 +1099,84 @@ struct AnimatedLightbulbIcon: View {
     }
 }
 
-struct QuickIdeasSection: View {
-    @ObservedObject private var animationSpeedManager = AnimationSpeedManager.shared
+private struct QuickIdeasSection: View {
     @ObservedObject var themeManager: AppThemeManager
     let colorScheme: ColorScheme
-    let scope: IntentionScope
     @Binding var pageIndex: Int
-    @Binding var pages: [[String]]
+    let pages: [[String]]
     let onSelect: (String) -> Void
-    
-    @State private var dragOffset: CGFloat = 0
-    @State private var isDragging = false
-    
-    private var currentPage: [String] {
-        guard pageIndex >= 0 && pageIndex < pages.count else {
-            return []
-        }
-        return pages[pageIndex]
-    }
-    
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var direction
+
+    private var accent: Color { themeManager.accentColor(for: colorScheme).toSwiftUIColor() }
+
     var body: some View {
-        VStack(spacing: 12) {
-            #if os(macOS)
-            // Centered layout for macOS
-            HStack {
-                Button(action: {
-                    animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
-                        navigateToPrevious()
-                    }
-                }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                        .frame(width: 32, height: 32)
+        if pages.indices.contains(pageIndex) {
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    pageButton(-1)
+                    Text("Quick ideas")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                    pageButton(1)
                 }
-                .buttonStyle(.plain)
-                
-                Spacer()
-                
-                Text(String(localized: "Quick ideas"))
-                    .font(.system(size: 13, weight: .medium, design: .default))
-                    .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                
-                Spacer()
-                
-                Button(action: {
-                    animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
-                        navigateToNext()
-                    }
-                }) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                        .frame(width: 32, height: 32)
-                }
-                .buttonStyle(.plain)
-            }
-            #else
-            // Original layout for iOS
-            HStack {
-                Button(action: {
-                    animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
-                        navigateToPrevious()
-                    }
-                    HapticFeedback.light()
-                }) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                        .frame(width: 32, height: 32)
-                }
-                .buttonStyle(.plain)
-                
-                Text(String(localized: "Quick ideas:"))
-                    .font(.system(size: 13, weight: .medium, design: .default))
-                    .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                
-                Spacer()
-                
-                Button(action: {
-                    animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
-                        navigateToNext()
-                    }
-                    HapticFeedback.light()
-                }) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                        .frame(width: 32, height: 32)
-                }
-                .buttonStyle(.plain)
-            }
-            #endif
-            
-            // Content with swipe gesture and animation
-            VStack(spacing: 12) {
-                ForEach(currentPage, id: \.self) { suggestion in
-                    Button(action: {
-                        onSelect(suggestion)
-                        #if os(iOS)
-                        HapticFeedback.light()
-                        #endif
-                    }) {
-                        Text(suggestion)
-                            .font(.system(size: 13, weight: .regular, design: .default))
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                    .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                }
-            }
-            .offset(x: dragOffset)
-            .id(pageIndex) // Force view update on page change for animation
-            .gesture(
-                DragGesture()
-                    .onChanged { value in
-                        isDragging = true
-                        dragOffset = value.translation.width
-                    }
-                    .onEnded { value in
-                        isDragging = false
-                        let threshold: CGFloat = 50
-                        
-                        if abs(value.translation.width) > threshold {
-                            if value.translation.width > 0 {
-                                // Swipe right - go to previous
-                                animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
-                                    navigateToPrevious()
-                                }
-                                #if os(iOS)
-                                HapticFeedback.light()
-                                #endif
-                            } else {
-                                // Swipe left - go to next
-                                animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
-                                    navigateToNext()
-                                }
-                                #if os(iOS)
-                                HapticFeedback.light()
-                                #endif
-                            }
+                VStack(spacing: 6) {
+                    ForEach(pages[pageIndex].indices, id: \.self) { index in
+                        let idea = pages[pageIndex][index]
+                        Button { onSelect(idea) } label: {
+                            Text(idea)
+                                .font(.body)
+                                .foregroundStyle(accent)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                                .contentShape(.rect)
                         }
-                        
-                        animationSpeedManager.withSpringAnimation(response: 0.3, dampingFraction: 0.8) {
-                            dragOffset = 0
-                        }
+                        .buttonStyle(.plain)
                     }
-            )
+                }
+                .id(pageIndex)
+                .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                    let offset = value.translation
+                    guard abs(offset.width) > max(50, abs(offset.height)) else { return }
+                    let forward = direction == .leftToRight ? offset.width < 0 : offset.width > 0
+                    move(forward ? 1 : -1)
+                })
+            }
         }
     }
-    
-    private func navigateToNext() {
-        let nextIndex = pageIndex + 1
-        
-        if nextIndex >= pages.count {
-            // Wrap around to beginning
-            pageIndex = 0
-        } else {
-            pageIndex = nextIndex
-        }
+
+    private func destination(_ step: Int) -> Int {
+        (pageIndex + step + pages.count) % max(1, pages.count)
     }
-    
-    private func navigateToPrevious() {
-        let prevIndex = pageIndex - 1
-        
-        if prevIndex < 0 {
-            // Wrap around to end
-            pageIndex = pages.count - 1
-        } else {
-            pageIndex = prevIndex
+
+    private func pageButton(_ step: Int) -> some View {
+        let page = destination(step) + 1
+        let label = Text(verbatim: "\(String(localized: "Quick ideas")) · \(page) / \(pages.count)")
+        return Button { move(step) } label: {
+            Image(systemName: step < 0 ? "chevron.backward" : "chevron.forward")
+                .font(.body.weight(.medium))
+                .foregroundStyle(accent)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
+    }
+
+    private func move(_ step: Int) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+            pageIndex = destination(step)
+        }
+        #if os(iOS)
+        HapticFeedback.light()
+        #endif
     }
 }
 
@@ -1501,6 +1365,7 @@ extension IntentionPack {
 }
 
 struct CompletionStepContent: View {
+    let planDates: [IntentionScope: Date]
     let monthlyIntention: String
     let weeklyIntention: String
     let dailyIntention: String
@@ -1517,64 +1382,38 @@ struct CompletionStepContent: View {
     var body: some View {
         VStack(spacing: 24) {
             if hasIntentions {
-                // Show created intentions
-                VStack(spacing: 20) {
-                    Text(String(localized: "You're All Set!"))
-                        .font(.system(size: 28, weight: .light, design: .default))
-                        .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
+                VStack(spacing: 16) {
+                    if !monthlyIntention.isEmpty {
+                        IntentionSummaryCard(
+                            scope: .month, date: planDates[.month],
+                            text: monthlyIntention,
+                            themeManager: themeManager
+                        )
+                    }
                     
-                    Text(String(localized: "You've created your first intentions! They'll appear on your home screen and help keep you focused. You can always add more or edit existing ones."))
-                        .font(.system(size: 16, weight: .regular, design: .default))
-                        .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(4)
+                    if !weeklyIntention.isEmpty {
+                        IntentionSummaryCard(
+                            scope: .week, date: planDates[.week],
+                            text: weeklyIntention,
+                            themeManager: themeManager
+                        )
+                    }
                     
-                    VStack(spacing: 16) {
-                        if !monthlyIntention.isEmpty {
-                            IntentionSummaryCard(
-                                scope: .month,
-                                text: monthlyIntention,
-                                themeManager: themeManager
-                            )
-                        }
-                        
-                        if !weeklyIntention.isEmpty {
-                            IntentionSummaryCard(
-                                scope: .week,
-                                text: weeklyIntention,
-                                themeManager: themeManager
-                            )
-                        }
-                        
-                        if !dailyIntention.isEmpty {
-                            IntentionSummaryCard(
-                                scope: .day,
-                                text: dailyIntention,
-                                themeManager: themeManager
-                            )
-                        }
+                    if !dailyIntention.isEmpty {
+                        IntentionSummaryCard(
+                            scope: .day, date: planDates[.day],
+                            text: dailyIntention,
+                            themeManager: themeManager
+                        )
                     }
                 }
             } else {
                 // Show options for creating intentions
                 VStack(spacing: 24) {
-                    Image(systemName: "target")
-                        .font(.system(size: 64, weight: .ultraLight))
-                        .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                        .symbolEffect(.variableColor.iterative, options: .repeating.speed(0.5))
-                        .symbolEffect(.pulse, options: .repeating.speed(0.5))
-                    
                     Text(String(localized: "Need Some Ideas?"))
                         .font(.system(size: 28, weight: .light, design: .default))
                         .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                     
-                    Text(String(localized: "If you're not sure where to start, here are some ready-to-use intention packs. You can preview them to see what they include."))
-                        .font(.system(size: 16, weight: .regular, design: .default))
-                        .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(4)
-                    
-                    // Intention packs
                     VStack(spacing: 12) {
                         ForEach(IntentionPack.packs, id: \.name) { pack in
                             IntentionPackCard(
@@ -1661,7 +1500,7 @@ struct IntentionPackCard: View {
             
             // Preview button
             Button(action: onPreview) {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                     .frame(width: 44, height: 44)
@@ -1693,6 +1532,7 @@ struct IntentionPackCard: View {
 struct IntentionSummaryCard: View {
     @Environment(\.colorScheme) var colorScheme
     let scope: IntentionScope
+    var date: Date? = nil
     let text: String
     @ObservedObject var themeManager: AppThemeManager
     
@@ -1714,8 +1554,8 @@ struct IntentionSummaryCard: View {
                 .frame(width: 32)
             
             VStack(alignment: .leading, spacing: 4) {
-                Text(scope.displayName)
-                    .font(.system(size: 12, weight: .semibold, design: .default))
+                Text(date.map { scope.displayName + " · " + $0.formatted(date: .abbreviated, time: .omitted) } ?? scope.displayName)
+                    .font(.caption.weight(.semibold))
                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                 
                 Text(text)

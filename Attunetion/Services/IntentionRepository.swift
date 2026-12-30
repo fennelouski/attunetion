@@ -139,10 +139,24 @@ class IntentionRepository {
         return allScopeIntentions.first { $0.date >= period.start && $0.date < period.end }
     }
     
+    /// Start at the first free period, advancing by calendar boundaries (including DST).
+    func nextAvailableDate(for scope: IntentionScope, from date: Date = .now) -> Date {
+        guard var start = scope.interval(containing: date)?.start else { return date }
+        let occupied = Set(getIntentions(scope: scope).compactMap { scope.interval(containing: $0.date)?.start })
+        while occupied.contains(start), let next = scope.interval(containing: start)?.end, next > start {
+            start = next
+        }
+        return start
+    }
+
     /// Use the closest current focus, falling back through broader time spans.
     func getCurrentDisplayIntention(at today: Date = Date()) -> Intention? {
+        let all = getAll()
         for scope in IntentionScope.allCases {
-            if let intention = getIntention(for: today, scope: scope) { return intention }
+            if let period = scope.interval(containing: today),
+               let intention = all.first(where: { $0.scope == scope && $0.date >= period.start && $0.date < period.end }) {
+                return intention
+            }
         }
         
         return nil

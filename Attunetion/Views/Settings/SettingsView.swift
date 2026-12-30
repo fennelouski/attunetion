@@ -30,9 +30,6 @@ struct SettingsView: View {
     @State private var showingUserProfile = false
     @State private var showDeleteDataAlert = false
     @State private var deletionError: String?
-    @State private var notificationAuthorizationStatus: UNAuthorizationStatus = .notDetermined
-    @State private var isRequestingPermission = false
-    @State private var showPermissionAlert = false
     @AppStorage("intentionListStyle") private var intentionListStyle: IntentionListStyle = .cards
     
     private var preferences: UserPreferences? {
@@ -54,10 +51,6 @@ struct SettingsView: View {
         Binding(get: { defaultFont }, set: { saveDefaultFont($0) })
     }
 
-    private var notificationSettings: NotificationSettings {
-        preferences?.notificationSettings ?? NotificationSettings()
-    }
-    
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedSection: SettingsSection = .appearance
     @State private var showsCompactDetail = false
@@ -67,24 +60,11 @@ struct SettingsView: View {
             .navigationDestination(isPresented: $showsCompactDetail) {
                 adaptiveLayout(compactDetail: true)
             }
-            .task {
-                await checkNotificationAuthorizationStatus()
-            }
             .onAppear {
-                // Refresh status when view appears (e.g., returning from Settings)
-                Task {
-                    await checkNotificationAuthorizationStatus()
-                }
                 // Ensure preferences exist and sync frequency to widget
                 let prefsRepo = UserPreferencesRepository(modelContext: modelContext)
                 let prefs = prefsRepo.getOrCreatePreferences()
                 WidgetDataService.shared.updateIntentionFrequency(prefs.intentionFrequency.rawValue)
-            }
-            .onChange(of: notificationAuthorizationStatus) { _, _ in
-                // Refresh when status changes
-                Task {
-                    await checkNotificationAuthorizationStatus()
-                }
             }
     }
 
@@ -140,14 +120,6 @@ struct SettingsView: View {
                 .environment(\.modelContext, modelContext)
             }
             #endif
-            .alert("Enable Notifications", isPresented: visiblePresentation($showPermissionAlert, compactDetail: compactDetail)) {
-                Button("Open Settings") {
-                    openSettings()
-                }
-                Button("Maybe Later", role: .cancel) {}
-            } message: {
-                Text("To receive reminders, please enable notifications in your device settings.")
-            }
             .alert("Delete Local Data", isPresented: visiblePresentation($showDeleteDataAlert, compactDetail: compactDetail)) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) {
@@ -209,7 +181,7 @@ struct SettingsView: View {
                         HStack {
                             sectionLabel(section)
                             Spacer(minLength: 12)
-                            Image(systemName: "chevron.right")
+                            Image(systemName: "chevron.forward")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
@@ -232,8 +204,6 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(section.title).font(.headline)
                     .foregroundStyle(isSelected ? selectedInk : Color.primary)
-                Text(section.subtitle).font(.caption)
-                    .foregroundStyle(isSelected ? selectedInk : Color.secondary)
             }
             .padding(.vertical, 6)
         } icon: {
@@ -244,15 +214,22 @@ struct SettingsView: View {
         }
     }
 
-    private var sectionForm: some View {
+    @ViewBuilder private var sectionForm: some View {
+        if selectedSection == .reminders {
+            NotificationSettingsView()
+                .accessibilityIdentifier("settings.detail.reminders")
+        } else {
+            preferencesForm
+        }
+    }
+
+    private var preferencesForm: some View {
         Form {
             switch selectedSection {
             case .appearance:
                 appearanceSections
             case .intentions: intentionsSection
-            case .reminders:
-                reminderSection
-                if notificationAuthorizationStatus != .authorized { permissionsSection }
+            case .reminders: EmptyView()
             case .suggestions: suggestionsSection
             case .aboutHelp: aboutHelpSections
             case .localData: localDataSection
@@ -283,7 +260,7 @@ struct SettingsView: View {
                     Spacer()
                     Text(themeManager.currentTheme.name)
                         .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption)
                         .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                 }
@@ -379,9 +356,6 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Intention Frequency")
                             .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                        Text("How often you want to set intentions")
-                            .font(.caption)
-                            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                     }
                 }
             }
@@ -399,54 +373,11 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("List Style")
                             .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                        Text(intentionListStyle.description)
-                            .font(.caption)
-                            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                     }
                 }
             }
         } header: {
             ThemedSectionHeader(text: "Intentions", themeManager: themeManager)
-        } footer: {
-            ThemedSectionFooter(text: "Choose how often you'd like to set new intentions and how your intentions list is displayed. This helps personalize your widget's placeholder text.", themeManager: themeManager)
-        }
-    }
-
-    @ViewBuilder
-    private var reminderSection: some View {
-        Section {
-            // Notification settings
-            NavigationLink(destination: NotificationSettingsView()) {
-                HStack {
-                    Text("Reminders")
-                        .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                    Spacer()
-
-                    // Show summary when notifications are enabled
-                    if notificationAuthorizationStatus == .authorized {
-                        VStack(alignment: .trailing, spacing: 4) {
-                            Text(notificationSettings.frequency.displayName)
-                                .font(.caption)
-                                .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-
-                            if !notificationSettings.enabledTypes.isEmpty {
-                                Text("\(notificationSettings.enabledTypes.count) reminder types")
-                                    .font(.caption2)
-                                    .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                                    .opacity(0.7)
-                            }
-                        }
-                    }
-
-
-                }
-            }
-        } header: {
-            ThemedSectionHeader(text: "Notifications", themeManager: themeManager)
-        } footer: {
-            if notificationAuthorizationStatus == .authorized {
-                ThemedSectionFooter(text: "Configure how often and what types of reminders you receive.", themeManager: themeManager)
-            }
         }
     }
 
@@ -462,9 +393,6 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Suggested Intentions")
                             .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                        Text("Get personalized suggestions for your intentions")
-                            .font(.caption)
-                            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                     }
 
                     Spacer()
@@ -488,7 +416,7 @@ struct SettingsView: View {
                     Text("About")
                         .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
                     Spacer()
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption)
                         .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                 }
@@ -554,14 +482,11 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Show Onboarding")
                             .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                        Text("Learn how to use the app and get inspiration")
-                            .font(.caption)
-                            .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                     }
 
                     Spacer()
 
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption)
                         .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                 }
@@ -577,8 +502,6 @@ struct SettingsView: View {
             #endif
         } header: {
             Text(String(localized: "Help"))
-        } footer: {
-            Text(String(localized: "Walk through the onboarding flow again to learn about features and get ideas for how to use the app."))
         }
     }
 
@@ -602,141 +525,11 @@ struct SettingsView: View {
                 }
             }
 
-            // Export data (placeholder for future)
-            Button(action: {
-                // TODO: Implement export
-            }) {
-                Text("Export Data")
-                    .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor().opacity(0.6))
-            }
-            .disabled(true)
         } header: {
             ThemedSectionHeader(text: "Local data", themeManager: themeManager)
         }
     }
 
-    // MARK: - Permissions Section
-    
-    private var permissionsSection: some View {
-        Section {
-            // Notification permission row
-            HStack {
-                Image(systemName: "bell.fill")
-                    .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                    .fixedSize()
-                
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Notifications")
-                        .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-                    Text(notificationStatusText)
-                        .font(.caption)
-                        .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                }
-                
-                Spacer()
-                
-                notificationStatusBadge
-            }
-            
-            // Enable button if not authorized
-            if notificationAuthorizationStatus != .authorized {
-                Button(action: {
-                    #if os(iOS)
-                    HapticFeedback.light()
-                    #endif
-                    Task {
-                        await requestNotificationPermission()
-                    }
-                }) {
-                    HStack {
-                        Spacer()
-                        Text("Enable Notifications")
-                            .fontWeight(.medium)
-                            .foregroundColor(colorScheme == .light
-                                             ? themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor()
-                                             : themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                        Spacer()
-                    }
-                }
-                .disabled(isRequestingPermission)
-            }
-        } header: {
-            Text(String(localized: "Permissions"))
-        } footer: {
-            if notificationAuthorizationStatus != .authorized {
-                Text(String(localized: "Enable notifications to receive reminders about setting your intentions."))
-            }
-        }
-    }
-    
-    @ViewBuilder
-    private var notificationStatusBadge: some View {
-        switch notificationAuthorizationStatus {
-        case .authorized:
-            Label("Enabled", systemImage: "checkmark.circle.fill")
-                .foregroundColor(.green)
-                .font(.caption)
-        case .denied:
-            Label("Disabled", systemImage: "xmark.circle.fill")
-                .foregroundColor(.red)
-                .font(.caption)
-        case .notDetermined:
-            Label("Not Set", systemImage: "questionmark.circle.fill")
-                .foregroundColor(.orange)
-                .font(.caption)
-        default:
-            Label("Unknown", systemImage: "questionmark.circle")
-                .foregroundColor(.gray)
-                .font(.caption)
-        }
-    }
-    
-    private var notificationStatusText: String {
-        switch notificationAuthorizationStatus {
-        case .authorized:
-            return String(localized: "You'll receive reminders based on your settings")
-        case .denied:
-            return String(localized: "Notifications are disabled in Settings")
-        case .notDetermined:
-            return String(localized: "Enable notifications to get reminders")
-        default:
-            return String(localized: "Notification status unknown")
-        }
-    }
-    
-    // MARK: - Methods
-    
-    private func checkNotificationAuthorizationStatus() async {
-        notificationAuthorizationStatus = await NotificationManager.shared.getNotificationStatus()
-    }
-    
-    private func requestNotificationPermission() async {
-        isRequestingPermission = true
-        defer { isRequestingPermission = false }
-        
-        let settings = UserPreferencesRepository(modelContext: modelContext).getPreferences()?.notificationSettings
-            ?? NotificationSettings()
-        let granted = await NotificationManager.shared.requestAuthorization(scheduling: settings)
-        
-        if !granted {
-            showPermissionAlert = true
-        }
-        
-        await checkNotificationAuthorizationStatus()
-    }
-    
-    private func openSettings() {
-        #if os(iOS)
-        if let url = URL(string: UIApplication.openSettingsURLString) {
-            UIApplication.shared.open(url)
-        }
-        #elseif os(macOS)
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
-            NSWorkspace.shared.open(url)
-        }
-        #endif
-    }
-    
     private func saveDefaultTheme(_ theme: IntentionTheme?) {
         let repository = UserPreferencesRepository(modelContext: modelContext)
         let existing = repository.getPreferences()
@@ -817,16 +610,6 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
         case .suggestions: return String(localized: "Suggestions")
         case .aboutHelp: return String(localized: "About & Help")
         case .localData: return String(localized: "Local data")
-        }
-    }
-    var subtitle: String {
-        switch self {
-        case .appearance: return String(localized: "Themes, fonts & widgets")
-        case .intentions: return String(localized: "Frequency & list style")
-        case .reminders: return String(localized: "Schedule & permissions")
-        case .suggestions: return String(localized: "Personalized intentions")
-        case .aboutHelp: return String(localized: "Guides & legal")
-        case .localData: return String(localized: "Data on this device")
         }
     }
     var symbol: String {

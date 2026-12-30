@@ -103,32 +103,21 @@ struct StillwaterPressStyle: ButtonStyle {
 
 struct StillwaterHomeFeature: View {
     let intention: Intention
+    let theme: IntentionTheme?
     let isCurrent: Bool
     let openFocus: () -> Void
 
+    private var featuredLabel: String {
+        if isCurrent { return intention.scope.currentTitle }
+        return intention.date > .now ? String(localized: "Next intention") : String(localized: "Last intention")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        ZStack(alignment: .topTrailing) {
             NavigationLink(value: intention.id) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label {
-                        if isCurrent { Text("Current intention") }
-                        else if intention.date > .now { Text("Next intention") }
-                        else { Text("Last intention") }
-                    } icon: {
-                        Image(systemName: intention.scope.stillwaterSymbol)
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(StillwaterInk.gold)
-                    Text(intention.text)
-                        .font(.system(.title, design: FontOption.option(for: intention.customFont)?.design ?? .serif, weight: .regular))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(intention.date, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(StillwaterInk.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                IntentionCard(text: intention.text, scope: intention.scope, date: intention.date,
+                              theme: theme, font: intention.customFont, quote: intention.quote,
+                              suggested: intention.aiGenerated, isLink: true, featuredLabel: featuredLabel)
             }
             .buttonStyle(StillwaterPressStyle())
             .accessibilityIdentifier("intention-home-feature")
@@ -136,25 +125,17 @@ struct StillwaterHomeFeature: View {
 
             Button(action: openFocus) {
                 Label("Enter Stillwater", systemImage: "water.waves")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .background(StillwaterInk.paper, in: .capsule)
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .background(StillwaterInk.paper, in: Circle())
                     .foregroundStyle(StillwaterInk.shore)
             }
             .buttonStyle(StillwaterPressStyle())
             .accessibilityIdentifier("intention-home-stillwater")
+            .help("Enter Stillwater")
+            .padding(12)
         }
-        .padding(22)
-        .frame(maxWidth: .infinity, minHeight: 235, alignment: .bottomLeading)
-        .background {
-            StillwaterLandscapeBackdrop()
-            LinearGradient(colors: [StillwaterInk.shore.opacity(0.13), StillwaterInk.shore.opacity(0.84)],
-                           startPoint: .top, endPoint: .bottom)
-        }
-        .foregroundStyle(StillwaterInk.paper)
-        .clipShape(.rect(cornerRadius: 24))
-        .shadow(color: StillwaterInk.shore.opacity(0.25), radius: 15, x: 0, y: 7)
     }
 }
 #endif

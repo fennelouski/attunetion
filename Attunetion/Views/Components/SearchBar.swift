@@ -13,6 +13,7 @@ import AppKit
 struct SearchBar: View {
     @Environment(\.colorScheme) var colorScheme
     @Binding var text: String
+    @FocusState private var isFocused: Bool
     @ObservedObject var themeManager: AppThemeManager
     let placeholder: LocalizedStringKey
     
@@ -54,27 +55,11 @@ struct SearchBar: View {
         #endif
     }
     
-    private var fontSize: CGFloat {
-        #if os(watchOS)
-        return 13
-        #else
-        return 15
-        #endif
-    }
-    
     private var hStackSpacing: CGFloat {
         #if os(watchOS)
         return 8
         #else
         return 12
-        #endif
-    }
-    
-    private var fontDesign: Font.Design {
-        #if os(watchOS)
-        return .rounded
-        #else
-        return .default
         #endif
     }
     
@@ -86,12 +71,15 @@ struct SearchBar: View {
             
             TextField(placeholder, text: $text)
                 .textFieldStyle(.plain)
-                .font(.system(size: fontSize, weight: .regular, design: fontDesign))
+                .font(.body)
+                .focused($isFocused)
+                .onAppear { isFocused = true }
                 .foregroundColor(themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
             
             if !text.isEmpty {
                 Button(action: {
                     text = ""
+                    isFocused = true
                 }) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: iconSize + 1))

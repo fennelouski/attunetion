@@ -42,10 +42,11 @@ struct EditIntentionView: View {
         _selectedFont = State(initialValue: intention.customFont)
     }
     
-    private var characterCount: Int {
-        intentionText.count
+    private var hasChanges: Bool {
+        intentionText != intention.text || selectedScope != intention.scope || selectedDate != intention.date
+            || selectedTheme?.id != intention.themeId || selectedFont != intention.customFont
     }
-    
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -59,20 +60,13 @@ struct EditIntentionView: View {
                         .lineLimit(5...10)
                     #else
                     TextEditor(text: $intentionText)
-                        .frame(minHeight: 120)
+                        .accessibilityIdentifier("intention-draft")
+                        .font(.system(.title3, design: FontOption.option(for: selectedFont)?.design ?? .default))
+                        .frame(minHeight: 98)
                     #endif
                     
-                    // Character count
-                    HStack {
-                        Spacer()
-                        Text("\(characterCount)/100")
-                            .font(.system(size: 12, weight: .regular, design: .default))
-                            .foregroundColor(characterCount > 100 ? .red : themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                    }
-                } header: {
-                    ThemedSectionHeader(text: String(localized: "Intention"), themeManager: themeManager)
                 }
-                
+
                 Section {
                     // Scope selector
                     Picker("Scope", selection: $selectedScope) {
@@ -91,7 +85,7 @@ struct EditIntentionView: View {
                     DatePicker(
                         "Date",
                         selection: $selectedDate,
-                        displayedComponents: selectedScope == .day ? [.date] : [.date]
+                        displayedComponents: .date
                     )
                 } header: {
                     ThemedSectionHeader(text: String(localized: "Timing"), themeManager: themeManager)
@@ -116,7 +110,7 @@ struct EditIntentionView: View {
                                 Text("None")
                                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                             }
-                            Image(systemName: "chevron.right")
+                            Image(systemName: showingThemePicker ? "chevron.down" : "chevron.forward")
                                 .font(.caption)
                                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                         }
@@ -156,7 +150,7 @@ struct EditIntentionView: View {
                                 Text("System Default")
                                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                             }
-                            Image(systemName: "chevron.right")
+                            Image(systemName: showingFontPicker ? "chevron.down" : "chevron.forward")
                                 .font(.caption)
                                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                         }
@@ -173,13 +167,13 @@ struct EditIntentionView: View {
                 // Preview section
                 if !intentionText.isEmpty {
                     Section {
-                        IntentionPreviewCard(
+                        IntentionCard(
                             text: intentionText,
                             scope: selectedScope,
                             date: selectedDate,
                             theme: selectedTheme,
                             font: selectedFont,
-                            themeManager: themeManager
+                            isPreview: true
                         )
                     } header: {
                         ThemedSectionHeader(text: String(localized: "Preview"), themeManager: themeManager)
@@ -210,6 +204,7 @@ struct EditIntentionView: View {
             #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+            .interactiveDismissDisabled(hasChanges)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     #if os(iOS)
@@ -236,9 +231,9 @@ struct EditIntentionView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.regular)
-                    .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
+                    .tint(themeManager.buttonBackgroundColor(for: colorScheme).toSwiftUIColor())
                     .foregroundColor(themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor())
-                    .disabled(intentionText.trimmingCharacters(in: .whitespacesAndNewlines).count < 3)
+                    .disabled(intentionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .sheet(isPresented: $showingAIConsent) {
@@ -291,7 +286,7 @@ struct EditIntentionView: View {
             try viewModel.deleteIntention(intention)
             dismiss()
         } catch {
-            validationMessage = "Failed to delete intention: \(error.localizedDescription)"
+            validationMessage = error.localizedDescription
             showingValidationAlert = true
         }
     }
@@ -299,13 +294,8 @@ struct EditIntentionView: View {
     private func saveIntention() {
         let trimmedText = intentionText.trimmingCharacters(in: .whitespacesAndNewlines)
         
-        // Validation
-        guard trimmedText.count >= 3 else {
-            validationMessage = "Intention must be at least 3 characters long."
-            showingValidationAlert = true
-            return
-        }
-        
+        guard !trimmedText.isEmpty else { return }
+
         do {
             try viewModel.updateIntention(
                 intention, text: trimmedText, scope: selectedScope, date: selectedDate,
@@ -313,7 +303,7 @@ struct EditIntentionView: View {
             )
             dismiss()
         } catch {
-            validationMessage = "Failed to update intention: \(error.localizedDescription)"
+            validationMessage = error.localizedDescription
             showingValidationAlert = true
         }
     }

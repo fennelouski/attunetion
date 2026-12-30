@@ -11,7 +11,7 @@ import SwiftData
 import AppKit
 #endif
 
-/// Main coordinator for the onboarding flow
+/// Watch setup and the optional feature tour available in Help.
 struct OnboardingContainerView: View {
     @Environment(\.modelContext) private var modelContext
     #if os(watchOS)
@@ -26,28 +26,9 @@ struct OnboardingContainerView: View {
     // Computed property to determine the last page index
     private var lastPageIndex: Int {
         #if os(iOS)
-        return 4
-        #else
         return 3
-        #endif
-    }
-    
-    // Computed property to determine if we're on the first page
-    private var isFirstPage: Bool {
-        return currentPage == 0
-    }
-    
-    // Computed property to determine if we're on the last page
-    private var isLastPage: Bool {
-        return currentPage == lastPageIndex
-    }
-    
-    // MARK: - Platform-specific sizing
-    private var pageIndicatorBottomPadding: CGFloat {
-        #if os(macOS)
-        return 24
         #else
-        return 24
+        return 2
         #endif
     }
     
@@ -121,12 +102,6 @@ struct OnboardingContainerView: View {
                     onSkip: completeOnboarding
                 )
                 .environmentObject(themeManager)
-                .tag(lastPageIndex - 1)
-                
-                FirstIntentionPage(
-                    onComplete: completeOnboarding
-                )
-                .environmentObject(themeManager)
                 .tag(lastPageIndex)
             }
             #if os(iOS) || os(watchOS)
@@ -162,7 +137,7 @@ struct OnboardingContainerView: View {
                     #endif
                     Spacer()
                 }
-                .padding(.bottom, pageIndicatorBottomPadding)
+                .padding(.bottom, 24)
             }
         }
         .onAppear {
@@ -183,17 +158,6 @@ struct OnboardingContainerView: View {
             }
         } else {
             completeOnboarding()
-        }
-    }
-    
-    func previousPage() {
-        let previousPageIndex = currentPage - 1
-        
-        // Minimum page index is 0 (WelcomePage)
-        if previousPageIndex >= 0 {
-            animationSpeedManager.withAnimation(0.3) {
-                currentPage = previousPageIndex
-            }
         }
     }
     

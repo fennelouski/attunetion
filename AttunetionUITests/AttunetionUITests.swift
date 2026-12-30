@@ -54,26 +54,19 @@ final class AttunetionUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["stillwater-enter"].waitForExistence(timeout: 15), app.debugDescription)
         #else
-        func advance(_ label: String) {
-            let button = app.buttons[label].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 15), app.debugDescription)
-            for _ in 0..<6 where !button.isHittable {
-                app.swipeUp()
-            }
-            XCTAssertTrue(button.isHittable, app.debugDescription)
-            button.tap()
-        }
-        advance("Get Started")
-        advance("Continue")
-        #if os(iOS)
-        advance("Continue")
-        #endif
-        advance("Maybe Later")
-        advance("Get Started")
-        XCTAssertTrue(app.buttons["New Intention"].waitForExistence(timeout: 15), app.debugDescription)
+        let idea = "Create something new"
+        let choice = app.buttons[idea]
+        XCTAssertTrue(choice.waitForExistence(timeout: 20), app.debugDescription)
+        choice.tap()
+        let save = app.buttons["first-save"]
+        if !save.isHittable { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(app.buttons["new-intention"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts[idea].exists, app.debugDescription)
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.staticTexts["Welcome to Attunetion"].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.staticTexts[idea].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(save.exists)
         #endif
     }
 
@@ -107,6 +100,50 @@ final class AttunetionUITests: XCTestCase {
         attachment.name = label
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    @MainActor
+    func testSkipPersistsWhileEmpty() {
+        let app = isolatedApp()
+        app.launch()
+        let skip = app.buttons["Skip"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 15), app.debugDescription)
+        skip.tap()
+        let create = app.buttons["new-intention"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(create.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(skip.exists)
+    }
+
+    @MainActor
+    func testOwnIntentionAndNextFreeDay() {
+        let app = isolatedApp()
+        app.launch()
+        let field = app.descendants(matching: .any)["first-draft"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), app.debugDescription)
+        if !field.isHittable { app.swipeUp() }
+        field.tap()
+        field.typeText("Walk in the park")
+        let save = app.buttons["first-save"]
+        if !save.isHittable { app.swipeUp() }
+        save.tap()
+        let create = app.buttons["new-intention"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Walk in the park"].exists, app.debugDescription)
+        create.tap()
+        let editor = app.textViews["intention-draft"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), app.debugDescription)
+        editor.tap()
+        editor.typeText("Read a book")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Read a book"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Walk in the park"].exists)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Walk in the park"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Read a book"].exists)
     }
     #endif
 
@@ -232,7 +269,7 @@ final class AttunetionUITests: XCTestCase {
         app.launch()
         let saved = app.staticTexts[intention].firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertFalse(app.staticTexts["Welcome to Attunetion"].exists)
+        XCTAssertFalse(app.buttons["first-save"].exists)
         saved.tap()
 
         let edit = app.buttons["Edit Intention"].firstMatch
@@ -244,7 +281,7 @@ final class AttunetionUITests: XCTestCase {
         delete.tap()
         app.alerts["Delete Intention"].buttons["Delete"].tap()
 
-        let welcome = app.staticTexts["Welcome to Attunetion"]
+        let welcome = app.buttons["first-save"]
         XCTAssertTrue(welcome.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(saved.exists)
         app.terminate()
@@ -268,7 +305,7 @@ final class AttunetionUITests: XCTestCase {
         delete.tap()
         app.alerts["Delete Local Data"].buttons["Delete"].tap()
 
-        XCTAssertTrue(app.staticTexts["Welcome to Attunetion"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["first-save"].waitForExistence(timeout: 10), app.debugDescription)
     }
 
     @MainActor
@@ -308,6 +345,10 @@ final class AttunetionUITests: XCTestCase {
         app.launchEnvironment["ATTUNETION_TEST_SCENE"] = "detail"
         app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
         app.launch()
+        let details = app.descendants(matching: .any)["intention-details"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 15), app.debugDescription)
+        if !details.isHittable { app.swipeUp() }
+        details.tap()
         XCTAssertTrue(app.staticTexts["Créée le"].waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(app.staticTexts["Thème"].exists)
         XCTAssertTrue(app.staticTexts["Police"].exists)

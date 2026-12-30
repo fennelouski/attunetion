@@ -68,6 +68,7 @@ xcrun swiftc -parse-as-library -swift-version 5 -default-isolation MainActor \
   Attunetion/Models/IntentionFeedback.swift \
   Attunetion/Services/ThemeRepository.swift \
   Attunetion/Services/UserPreferencesRepository.swift \
+  Attunetion/Utilities/WidgetEditorialDesign.swift \
   Attunetion/Services/WidgetDataService.swift \
   "$check_dir/PreferenceConsumers.swift" \
   Tools/PreferenceChecks/main.swift -o "$check_dir/check"

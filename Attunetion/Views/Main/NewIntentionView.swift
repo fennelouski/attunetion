@@ -40,14 +40,8 @@ struct NewIntentionView: View {
     @FocusState private var isTextEditorFocused: Bool
     #endif
     
-    private var characterCount: Int {
-        intentionText.count
-    }
-    
-    private var defaultDateForScope: Date {
-        selectedScope.interval(containing: Date())?.start ?? Date()
-    }
-    
+    @State private var choseDate = false
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -65,7 +59,8 @@ struct NewIntentionView: View {
                         #if os(macOS)
                         .frame(height: 126)
                         #else
-                        .frame(minHeight: 120)
+                        .font(.system(.title3, design: FontOption.option(for: selectedFont)?.design ?? .default))
+                        .frame(minHeight: 98)
                         #endif
                         #if os(iOS)
                         .focused($isTextEditorFocused)
@@ -84,44 +79,24 @@ struct NewIntentionView: View {
                         )
                     #endif
                     
-                    // Character count and guide button
-                    HStack {
-                        if intentionText.isEmpty {
-                            Button(action: {
-                                #if os(iOS)
-                                HapticFeedback.light()
-                                isTextEditorFocused = false
-                                #endif
-                                showingGuide = true
-                            }) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "lightbulb.fill")
-                                        .font(.system(size: 14, weight: .medium))
-                                    Text(String(localized: "Need inspiration?"))
-                                        .font(.system(size: 14, weight: .medium, design: .default))
-                                }
-                                .foregroundColor(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
-                            }
+                    if intentionText.isEmpty {
+                        Button {
+                            #if os(iOS)
+                            isTextEditorFocused = false
+                            #endif
+                            showingGuide = true
+                        } label: {
+                            Label("Need inspiration?", systemImage: "lightbulb")
                         }
-                        #if os(macOS)
-                        Button("Suggestions", systemImage: "sparkles") {
-                            showingSuggestions = true
-                        }
+                        .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
+                    }
+                    #if os(macOS)
+                    Button("Suggestions", systemImage: "sparkles") { showingSuggestions = true }
                         .help(Text("Generate Personalized Intentions"))
                         .accessibilityIdentifier("composer-suggestions")
-                        #endif
-                        Spacer()
-                        Text("\(characterCount)/100")
-                            .font(.system(size: 12, weight: .regular, design: .default))
-                            .foregroundColor(characterCount > 100 ? .red : themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-                    }
-                } header: {
-                    ThemedSectionHeader(
-                        text: String(localized: "Intention"),
-                        themeManager: themeManager
-                    )
+                    #endif
                 }
-                
+
                 Section {
                     // Scope selector
                     Picker(String(localized: "Scope"), selection: $selectedScope) {
@@ -130,7 +105,7 @@ struct NewIntentionView: View {
                         }
                     }
                     .onChange(of: selectedScope) { _, _ in
-                        selectedDate = defaultDateForScope
+                        if !choseDate { selectedDate = viewModel.nextAvailableDate(for: selectedScope) }
                         #if os(iOS)
                         isTextEditorFocused = false
                         #endif
@@ -145,8 +120,11 @@ struct NewIntentionView: View {
                     // Date picker
                     DatePicker(
                         String(localized: "Date"),
-                        selection: $selectedDate,
-                        displayedComponents: selectedScope == .day ? [.date] : [.date]
+                        selection: Binding(
+                            get: { selectedDate },
+                            set: { selectedDate = $0; choseDate = true }
+                        ),
+                        displayedComponents: .date
                     )
                     #if os(iOS)
                     .onChange(of: selectedDate) { _, _ in
@@ -177,7 +155,7 @@ struct NewIntentionView: View {
                                 Text(String(localized: "None"))
                                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                             }
-                            Image(systemName: "chevron.right")
+                            Image(systemName: showingThemePicker ? "chevron.down" : "chevron.forward")
                                 .font(.caption)
                                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                         }
@@ -224,7 +202,7 @@ struct NewIntentionView: View {
                                 Text(String(localized: "System Default"))
                                     .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                             }
-                            Image(systemName: "chevron.right")
+                            Image(systemName: showingFontPicker ? "chevron.down" : "chevron.forward")
                                 .font(.caption)
                                 .foregroundColor(themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
                         }
@@ -252,13 +230,13 @@ struct NewIntentionView: View {
                 // Preview section
                 if !intentionText.isEmpty {
                     Section {
-                        IntentionPreviewCard(
+                        IntentionCard(
                             text: intentionText,
                             scope: selectedScope,
                             date: selectedDate,
                             theme: selectedTheme,
                             font: selectedFont,
-                            themeManager: themeManager
+                            isPreview: true
                         )
                     } header: {
                         ThemedSectionHeader(text: String(localized: "Preview"), themeManager: themeManager)
@@ -274,6 +252,7 @@ struct NewIntentionView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .interactiveDismissDisabled(!intentionText.isEmpty)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     #if os(iOS)
@@ -295,9 +274,9 @@ struct NewIntentionView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.regular)
-                    .tint(themeManager.accentColor(for: colorScheme).toSwiftUIColor())
+                    .tint(themeManager.buttonBackgroundColor(for: colorScheme).toSwiftUIColor())
                     .foregroundColor(themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor())
-                    .disabled(intentionText.trimmingCharacters(in: .whitespacesAndNewlines).count < 3)
+                    .disabled(intentionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .sheet(isPresented: $showingAIConsent) {
@@ -337,16 +316,10 @@ struct NewIntentionView: View {
                 #if os(macOS)
                 if let initialSuggestion { applySuggestion(initialSuggestion) }
                 #endif
-                selectedDate = defaultDateForScope
+                selectedDate = viewModel.nextAvailableDate(for: selectedScope)
                 loadAppearanceDefaults()
                 #if os(iOS)
-                // Focus the text editor when view appears and text is empty
-                if intentionText.isEmpty {
-                    // Use a small delay to ensure the view is fully rendered
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        isTextEditorFocused = true
-                    }
-                }
+                isTextEditorFocused = intentionText.isEmpty
                 #endif
             }
         }
@@ -375,20 +348,8 @@ struct NewIntentionView: View {
     private func saveIntention() {
         let trimmedText = intentionText.trimmingCharacters(in: .whitespacesAndNewlines)
         
-        // Validation
-        guard trimmedText.count >= 3 else {
-            validationMessage = "Intention must be at least 3 characters long."
-            showingValidationAlert = true
-            return
-        }
-        
-        // Check for duplicate
-        if viewModel.intentionExists(for: selectedDate, scope: selectedScope) {
-            validationMessage = "An intention already exists for this \(selectedScope.rawValue)."
-            showingValidationAlert = true
-            return
-        }
-        
+        guard !trimmedText.isEmpty else { return }
+
         // Create new intention (themeSetAt marks when theme was set, for 7-day stability → curated)
         #if os(macOS)
         let aiGenerated = usedSuggestion
@@ -409,7 +370,7 @@ struct NewIntentionView: View {
             try viewModel.addIntention(newIntention)
             dismiss()
         } catch {
-            validationMessage = "Failed to save intention: \(error.localizedDescription)"
+            validationMessage = error.localizedDescription
             showingValidationAlert = true
         }
     }
@@ -476,85 +437,6 @@ struct MacIntentionCreationView: View {
     }
 }
 #endif
-
-struct IntentionPreviewCard: View {
-    @Environment(\.colorScheme) var colorScheme
-    @ObservedObject var themeManager: AppThemeManager
-    let text: String
-    let scope: IntentionScope
-    let date: Date
-    let theme: IntentionTheme?
-    let font: String?
-    
-    init(text: String, scope: IntentionScope, date: Date, theme: IntentionTheme?, font: String?, themeManager: AppThemeManager) {
-        self.text = text
-        self.scope = scope
-        self.date = date
-        self.theme = theme
-        self.font = font
-        self.themeManager = themeManager
-    }
-    
-    private var scopeColor: Color {
-        themeManager.accentColor(for: colorScheme).toSwiftUIColor()
-    }
-    
-    private var dateString: String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .long
-        formatter.timeStyle = .none
-        return formatter.string(from: date)
-    }
-    
-    private var previewFont: Font {
-        guard let fontId = font,
-              let fontOption = FontOption.all.first(where: { $0.id == fontId }) else {
-            return .system(.body, design: .default)
-        }
-        return fontOption.font
-    }
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(scope.displayName)
-                .font(.system(size: 11, weight: .semibold, design: .default))
-                .foregroundColor(themeManager.buttonTextColor(for: colorScheme).toSwiftUIColor())
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(scopeColor)
-                )
-            
-            Text(text)
-                .font(previewFont)
-                .fontWeight(.light)
-                .foregroundColor(theme?.textColorValue ?? themeManager.primaryTextColor(for: colorScheme).toSwiftUIColor())
-            
-            Text(dateString)
-                .font(.system(size: 12, weight: .regular, design: .default))
-                .foregroundColor(theme?.textColorValue.opacity(0.8) ?? themeManager.secondaryTextColor(for: colorScheme).toSwiftUIColor())
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            Group {
-                if let theme = theme {
-                    LinearGradient(
-                        gradient: Gradient(colors: [theme.backgroundColorValue, theme.accentColorValue]),
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                } else {
-                    colorScheme == .dark
-                        ? themeManager.currentTheme.darkSecondaryButtonBackground.toSwiftUIColor().opacity(0.4)
-                        : Color.white.opacity(0.6)
-                }
-            }
-        )
-        .cornerRadius(12)
-    }
-}
 
 #Preview {
     let container = try! ModelContainer(for: Intention.self, IntentionTheme.self, UserPreferences.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))

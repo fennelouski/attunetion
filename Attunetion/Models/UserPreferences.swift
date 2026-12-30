@@ -92,7 +92,7 @@ enum NotificationFrequency: Int, Codable, CaseIterable {
 }
 
 /// Time range for blackout periods
-nonisolated struct BlackoutTime: Codable {
+nonisolated struct BlackoutTime: Codable, Equatable {
     var startHour: Int  // 0-23
     var startMinute: Int  // 0-59
     var endHour: Int  // 0-23
@@ -107,7 +107,7 @@ nonisolated struct BlackoutTime: Codable {
 }
 
 /// Notification settings configuration
-nonisolated struct NotificationSettings: Codable {
+nonisolated struct NotificationSettings: Codable, Equatable {
     // Frequency control
     var frequency: NotificationFrequency
     
