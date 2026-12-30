@@ -193,10 +193,11 @@ struct WidgetAppearanceView: View {
         } label: {
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
-                    VStack(alignment:.leading,spacing:12) { choiceLabel(option);choicePreview(option) }
+                    VStack(alignment:.leading,spacing:12) { choiceLabel(option);choicePreview(option).id(ready) }
                 } else {
                     HStack(spacing:16) {
-                        choicePreview(option)
+                        // A newly verified local raster must invalidate the fallback preview.
+                        choicePreview(option).id(ready)
                         choiceLabel(option)
                         if !ready { Image(systemName:"arrow.down.circle").accessibilityHidden(true) }
                     }
