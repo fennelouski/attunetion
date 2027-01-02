@@ -913,22 +913,3 @@ private struct IntentionFeedColumns: Layout {
         .modelContainer(container)
         .environmentObject(AppThemeManager())
 }
-
-// Shared route parsing for widget links; malformed links leave navigation unchanged.
-enum IntentionLink: Equatable {
-    case new
-    case existing(UUID)
-
-    init?(url: URL) {
-        guard url.scheme == "dailyintentions", url.user == nil, url.password == nil,
-              url.port == nil, url.query == nil, url.fragment == nil else { return nil }
-        switch url.host {
-        case "new" where url.path.isEmpty || url.path == "/": self = .new
-        case "intention":
-            let parts = url.path.split(separator: "/")
-            guard parts.count == 1, let id = UUID(uuidString: String(parts[0])) else { return nil }
-            self = .existing(id)
-        default: return nil
-        }
-    }
-}

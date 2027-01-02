@@ -500,6 +500,7 @@
 				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=xr*]" = VisionAppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Attunetion/Attunetion.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = Attunetion/AttunetionUniversalLinks.entitlements;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 15;
@@ -555,6 +556,7 @@
 				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=xr*]" = VisionAppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Attunetion/Attunetion.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = Attunetion/AttunetionUniversalLinks.entitlements;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 15;

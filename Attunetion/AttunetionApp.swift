@@ -307,10 +307,25 @@ struct ContentView: View {
             #if !os(visionOS)
             .onOpenURL { url in handleURL(url) }
             #endif
+            #if os(iOS)
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                guard let url = activity.webpageURL else { return }
+                handleURL(url)
+            }
+            #endif
         #endif
     }
 
     private func handleURL(_ url: URL) {
+        #if os(iOS)
+        // A public link opens only the existing blank composer. The app never
+        // creates an intention, imports text, or accesses a private record here.
+        if url.scheme?.lowercased() == "https" {
+            guard IntentionLink(url: url) == .new else { return }
+            pendingURL = url
+            return
+        }
+        #endif
         guard url.scheme == "dailyintentions" else { return }
         #if os(visionOS)
         stillwater.pendingHomeURL = url
